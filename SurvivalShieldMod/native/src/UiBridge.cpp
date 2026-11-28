@@ -66,9 +66,13 @@ enum class Row {
     PoweredDashDamage,
     ParryPct,
     SkipIntro,
+    SpearEnabled,
+    SpearFireDamage,
+    SpearParryPct,
+    SpearDodgePct,
 };
 
-constexpr std::size_t kRowCount = 8;
+constexpr std::size_t kRowCount = 12;
 const wchar_t* const kRowDeclNames[kRowCount] = {
     L"game/hellwalker_enabled",
     L"game/hellwalker_target_score",
@@ -78,6 +82,10 @@ const wchar_t* const kRowDeclNames[kRowCount] = {
     L"game/hellwalker_powered_dash_damage",
     L"game/hellwalker_parry_points",
     L"game/hellwalker_skip_intro",
+    L"game/hellwalker_spear_enabled",
+    L"game/hellwalker_spear_fire_damage",
+    L"game/hellwalker_spear_parry_points",
+    L"game/hellwalker_spear_dodge_points",
 };
 
 std::atomic<int> g_stage{0};
@@ -174,6 +182,10 @@ void MapRawToConfig(Row row, const unsigned char* raw, BridgeValues& v) {
         v.skipIntro = raw[0] != 0;
         return;
     }
+    if (row == Row::SpearEnabled) {
+        v.spearEnabled = raw[0] != 0;
+        return;
+    }
     float f = 0.0F;
     std::memcpy(&f, raw, sizeof(f));
     switch (row) {
@@ -192,6 +204,21 @@ void MapRawToConfig(Row row, const unsigned char* raw, BridgeValues& v) {
             v.parryPct = std::clamp(((std::clamp(rawPct, 0, 50) + 5) / 10) * 10, 0, 50);
             break;
         }
+        case Row::SpearFireDamage: {
+            const int rawPct = static_cast<int>(f * 100.0F + 0.5F);
+            v.spearFirePct = std::clamp(((std::clamp(rawPct, 0, 80) + 2) / 5) * 5, 0, 80);
+            break;
+        }
+        case Row::SpearParryPct: {
+            const int rawPct = static_cast<int>(f * 100.0F + 0.5F);
+            v.spearParryPct = std::clamp(((std::clamp(rawPct, 0, 100) + 2) / 5) * 5, 0, 100);
+            break;
+        }
+        case Row::SpearDodgePct: {
+            const int rawPct = static_cast<int>(f * 100.0F + 0.5F);
+            v.spearDodgePct = std::clamp(((std::clamp(rawPct, 0, 100) + 2) / 5) * 5, 0, 100);
+            break;
+        }
         case Row::PctFodder: v.pctFodder = PctFromFloat(f); break;
         case Row::PctHeavy: v.pctHeavy = PctFromFloat(f); break;
         case Row::PctSuperheavy: v.pctSuperheavy = PctFromFloat(f); break;
@@ -200,7 +227,7 @@ void MapRawToConfig(Row row, const unsigned char* raw, BridgeValues& v) {
 }
 
 bool RawInRange(Row row, const unsigned char* raw) {
-    if (row == Row::Enabled || row == Row::SkipIntro) {
+    if (row == Row::Enabled || row == Row::SkipIntro || row == Row::SpearEnabled) {
         return true;
     }
     float f = 0.0F;
@@ -209,6 +236,9 @@ bool RawInRange(Row row, const unsigned char* raw) {
         case Row::TargetScore: return f >= 99.5F && f <= 10000.5F;
         case Row::PoweredDashDamage: return f >= 99.5F && f <= 5000.5F;
         case Row::ParryPct: return f >= -0.001F && f <= 0.501F;
+        case Row::SpearFireDamage: return f >= -0.001F && f <= 0.801F;
+        case Row::SpearParryPct:
+        case Row::SpearDodgePct:
         case Row::PctFodder:
         case Row::PctHeavy:
         case Row::PctSuperheavy: return f >= -0.001F && f <= 1.001F;
@@ -409,6 +439,26 @@ bool SlotDetour_GetSettingsDataValue(void* model, void* value) {
                             ok = CallPropertyCopyFrom(value, &f);
                             break;
                         }
+                        case Row::SpearEnabled: {
+                            const unsigned char b = v.spearEnabled ? 1U : 0U;
+                            ok = CallPropertyCopyFrom(value, &b);
+                            break;
+                        }
+                        case Row::SpearFireDamage: {
+                            const float f = static_cast<float>(v.spearFirePct) / 100.0F;
+                            ok = CallPropertyCopyFrom(value, &f);
+                            break;
+                        }
+                        case Row::SpearParryPct: {
+                            const float f = static_cast<float>(v.spearParryPct) / 100.0F;
+                            ok = CallPropertyCopyFrom(value, &f);
+                            break;
+                        }
+                        case Row::SpearDodgePct: {
+                            const float f = static_cast<float>(v.spearDodgePct) / 100.0F;
+                            ok = CallPropertyCopyFrom(value, &f);
+                            break;
+                        }
                         default: break;
                     }
                     if (ok) {
@@ -441,10 +491,16 @@ bool TryResolveRadioDesired(void* model, int stage, bool* outDesired) noexcept {
     }
     if (stage >= 2) {
         const Row row = ClassifyModel(model);
-        if (row == Row::Enabled || row == Row::SkipIntro) {
+        if (row == Row::Enabled || row == Row::SkipIntro || row == Row::SpearEnabled) {
             BridgeValues v{};
             if (BridgeGetValues(&v)) {
-                *outDesired = (row == Row::Enabled) ? v.enabled : v.skipIntro;
+                if (row == Row::Enabled) {
+                    *outDesired = v.enabled;
+                } else if (row == Row::SkipIntro) {
+                    *outDesired = v.skipIntro;
+                } else {
+                    *outDesired = v.spearEnabled;
+                }
                 return true;
             }
         }
@@ -605,13 +661,15 @@ bool __fastcall SlotDetour_RadioButtonApply(void* widget, void* eventArgs,
     }
     if (stage >= 2) {
         const Row row = ClassifyModel(model);
-        if (row == Row::Enabled || row == Row::SkipIntro) {
+        if (row == Row::Enabled || row == Row::SkipIntro || row == Row::SpearEnabled) {
             BridgeValues v{};
             if (BridgeGetValues(&v)) {
                 if (row == Row::Enabled) {
                     v.enabled = desired;
-                } else {
+                } else if (row == Row::SkipIntro) {
                     v.skipIntro = desired;
+                } else {
+                    v.spearEnabled = desired;
                 }
                 BridgeSetValues(v);
                 wchar_t line[192]{};

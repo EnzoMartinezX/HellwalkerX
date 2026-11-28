@@ -1,0 +1,18 @@
+{
+	edit = {
+		localizations = {
+			"english" = {
+				num = 1;
+				item[0] = <%Supercharged Chain Spear%>;
+			}
+			"spanish" = {
+				num = 1;
+				item[0] = <%Lanza de cadenas potenciada%>;
+			}
+			"latin_spanish" = {
+				num = 1;
+				item[0] = <%Lanza de cadenas potenciada%>;
+			}
+		}
+	}
+}

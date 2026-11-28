@@ -70,6 +70,22 @@ int NormalizeParryPct(int value) noexcept {
     return ((bounded + step / 2) / step) * step;
 }
 
+int NormalizeSpearFirePct(int value) noexcept {
+    constexpr int minimum = 0;
+    constexpr int maximum = 80;
+    constexpr int step = 5;
+    const int bounded = std::clamp(value, minimum, maximum);
+    return ((bounded + step / 2) / step) * step;
+}
+
+int NormalizeSpearChargePct(int value) noexcept {
+    constexpr int minimum = 0;
+    constexpr int maximum = 100;
+    constexpr int step = 5;
+    const int bounded = std::clamp(value, minimum, maximum);
+    return ((bounded + step / 2) / step) * step;
+}
+
 std::filesystem::path GetLocalAppData() {
     const DWORD needed = GetEnvironmentVariableW(L"LOCALAPPDATA", nullptr, 0);
     if (needed == 0) {
@@ -120,12 +136,19 @@ ModConfig SettingsStore::LoadOrDefault() const {
     LoadInt(json, "iHellwalkerPctSuperheavy", config.pctSuperheavy);
     LoadInt(json, "iHellwalkerParryPct", config.parryPct);
     LoadBool(json, "bHellwalkerSkipIntro", config.skipIntro);
+    LoadBool(json, "bHellwalkerSpearEnabled", config.spearEnabled);
+    LoadInt(json, "iHellwalkerSpearFirePct", config.spearFirePct);
+    LoadInt(json, "iHellwalkerSpearParryPct", config.spearParryPct);
+    LoadInt(json, "iHellwalkerSpearDodgePct", config.spearDodgePct);
     config.targetScore = NormalizeTargetScore(config.targetScore);
     config.poweredDashDamage = NormalizePoweredDashDamage(config.poweredDashDamage);
     config.pctFodder = std::clamp(config.pctFodder, 0, 100);
     config.pctHeavy = std::clamp(config.pctHeavy, 0, 100);
     config.pctSuperheavy = std::clamp(config.pctSuperheavy, 0, 100);
     config.parryPct = NormalizeParryPct(config.parryPct);
+    config.spearFirePct = NormalizeSpearFirePct(config.spearFirePct);
+    config.spearParryPct = NormalizeSpearChargePct(config.spearParryPct);
+    config.spearDodgePct = NormalizeSpearChargePct(config.spearDodgePct);
     return config;
 }
 
@@ -156,7 +179,11 @@ bool SettingsStore::Save(const ModConfig& config) const {
              << "  \"iHellwalkerPctHeavy\": " << std::clamp(config.pctHeavy, 0, 100) << ",\n"
              << "  \"iHellwalkerPctSuperheavy\": " << std::clamp(config.pctSuperheavy, 0, 100) << ",\n"
              << "  \"iHellwalkerParryPct\": " << NormalizeParryPct(config.parryPct) << ",\n"
-             << "  \"bHellwalkerSkipIntro\": " << (config.skipIntro ? "true" : "false") << "\n"
+             << "  \"bHellwalkerSkipIntro\": " << (config.skipIntro ? "true" : "false") << ",\n"
+             << "  \"bHellwalkerSpearEnabled\": " << (config.spearEnabled ? "true" : "false") << ",\n"
+             << "  \"iHellwalkerSpearFirePct\": " << NormalizeSpearFirePct(config.spearFirePct) << ",\n"
+             << "  \"iHellwalkerSpearParryPct\": " << NormalizeSpearChargePct(config.spearParryPct) << ",\n"
+             << "  \"iHellwalkerSpearDodgePct\": " << NormalizeSpearChargePct(config.spearDodgePct) << "\n"
              << "}\n";
         file.flush();
         if (!file) {

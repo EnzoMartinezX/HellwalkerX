@@ -1,0 +1,18 @@
+{
+	edit = {
+		localizations = {
+			"english" = {
+				num = 1;
+				item[0] = <%Total percentage of target max health dealt by Spear fire over 4 seconds (8 ticks, 0% to 80% in 5% steps; 0% disables fire).%>;
+			}
+			"spanish" = {
+				num = 1;
+				item[0] = <%Porcentaje total de la salud máxima del objetivo infligido por el fuego de la lanza durante 4 segundos (8 pulsos, de 0% a 80% en pasos de 5%; 0% desactiva el fuego).%>;
+			}
+			"latin_spanish" = {
+				num = 1;
+				item[0] = <%Porcentaje total de la salud máxima del objetivo infligido por el fuego de la lanza durante 4 segundos (8 pulsos, de 0% a 80% en pasos de 5%; 0% desactiva el fuego).%>;
+			}
+		}
+	}
+}

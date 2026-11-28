@@ -25,6 +25,15 @@ struct ModConfig {
     // Skips the startup logo/legal screens by (de)activating the
     // SkipIntro resource mod on the next launch.
     bool skipIntro = true;
+    // DLC Chain Spear supercharge toggle (shares the same Hellwalker charge pool).
+    bool spearEnabled = true;
+    // Total percentage of target max HP dealt by Spear fire over 4 s (8 ticks;
+    // 0..80 in steps of 5; 0 disables Spear fire).
+    int spearFirePct = 25;
+    // Percentage of targetScore added per Spear sweep parry (0..100, step 5; 0 disables).
+    int spearParryPct = 10;
+    // Percentage of targetScore added per Spear perfect dodge (0..100, step 5; 0 disables).
+    int spearDodgePct = 10;
 };
 
 struct EntityKey {
@@ -112,6 +121,10 @@ public:
     static int NormalizeTargetScore(int value) noexcept;
     static int NormalizePoweredDashDamage(int value) noexcept;
     static int NormalizeParryPct(int value) noexcept;
+    static int NormalizeSpearFirePct(int value) noexcept;
+    static int NormalizeSpearChargePct(int value) noexcept;
+    static double SpearFireTickPctFor(int spearFirePct) noexcept;
+    static double SpearChargePointsFor(int targetScore, int spearChargePct) noexcept;
     static double ParryPointsFor(int targetScore, int parryPct) noexcept;
     static float SuperchargedBashDamageFor(int configuredDamage,
                                            float maxHealth,

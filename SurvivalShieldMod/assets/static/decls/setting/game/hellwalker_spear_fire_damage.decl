@@ -1,0 +1,24 @@
+{
+	edit = {
+		dataSet = "idUIDataSet_Settings_Controls";
+		propertyName = "controllerLookSmoothing";
+		uiData = {
+			className = "idUIWidgetModel_Setting_Slider";
+			object = {
+				title = "ui/settings/game/hellwalker_spear_fire_damage_title";
+				description = "ui/settings/game/hellwalker_spear_fire_damage_desc";
+				isEnabled = {
+					command = {
+						className = "idUICommand_IsDLC1Available";
+					}
+				}
+				minValue = 0;
+				maxValue = 0.8;
+				precision = 0.05;
+				increment = 0.05;
+				displayFormat = "UI_NUMBER_FORMAT_PERCENT_ADJUSTED";
+				displayPrecision = 0;
+			}
+		}
+	}
+}

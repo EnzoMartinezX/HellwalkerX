@@ -35,9 +35,13 @@ $maxRows      = 10
 if (-not (Test-Path $hellwalker)) { Write-Host '[modmenu] mods\Hellwalker ausente; nada que generar.'; exit 0 }
 
 # --- 0) decls estaticos: boton "Mods" en Extras + pantalla Mods ---
-# (assets\static\decls es la fuente versionada; se copia completa cada vez)
+# (assets\static\decls es la fuente versionada; se copia completa cada vez.
+# La seccion LANZA DE CADENAS queda siempre visible y el propio motor la
+# habilita o la muestra gris/bloqueada via idUICommand_IsDLC1Available.)
 if (Test-Path $staticDecls) {
-    Copy-Item (Join-Path $staticDecls '*') (Join-Path $hellwalker 'decls') -Recurse -Force
+    $destDecls = Join-Path $hellwalker 'decls'
+    New-Item -ItemType Directory -Path $destDecls -Force | Out-Null
+    Copy-Item (Join-Path $staticDecls '*') $destDecls -Recurse -Force
 } else {
     Write-Host '[modmenu] ADVERTENCIA: assets\static\decls ausente; sin boton en Extras.'
 }

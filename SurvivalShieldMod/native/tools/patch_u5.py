@@ -2,8 +2,8 @@
 """Hellwalker Update 5 unified disk patcher for DOOMTheDarkAges.exe.
 
 Reads the clean vanilla Update 5 executable (read-only), applies the three
-Atlan Mod Loader binary patches in memory, installs all ten static disk
-thunks (4 UI bridge + 6 gameplay/diagnostic hooks) using unused .text padding
+Atlan Mod Loader binary patches in memory, installs all eleven static disk
+thunks (4 UI bridge + 7 gameplay/diagnostic hooks) using unused .text padding
 caves and .mydata slots, and writes the resulting image + manifest outside the
 game and repository folders (by default under
 %LOCALAPPDATA%\\DOOMTheDarkAges\\SurvivalShield\\exe-cache).
@@ -190,6 +190,13 @@ HOOK_SPECS = [
         "entry": 0x01EB2CF0,
         "prologue": bytes.fromhex("4055415441564157"),
         "slot": MYDATA_RVA + 0x58,
+    },
+    {
+        "name": "meter_add",
+        "symbol": "idPlayerMeter_AddCharge",
+        "entry": 0x019D47F0,
+        "prologue": bytes.fromhex("48895C2408"),
+        "slot": MYDATA_RVA + 0x60,
     },
 ]
 

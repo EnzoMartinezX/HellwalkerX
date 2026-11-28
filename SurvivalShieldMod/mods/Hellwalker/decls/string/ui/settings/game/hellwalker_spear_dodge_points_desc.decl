@@ -1,0 +1,18 @@
+{
+	edit = {
+		localizations = {
+			"english" = {
+				num = 1;
+				item[0] = <%Percentage of the target score added on each Perfect Dodge with the Chain Spear (0% to 100% in 5% steps; e.g. 10% of 10000 adds 1000 points; 0% disables).%>;
+			}
+			"spanish" = {
+				num = 1;
+				item[0] = <%Porcentaje del puntaje objetivo que suma cada esquiva perfecta con la lanza (de 0% a 100% en pasos de 5%; por ejemplo, 10% de 10000 suma 1000 puntos; 0% lo desactiva).%>;
+			}
+			"latin_spanish" = {
+				num = 1;
+				item[0] = <%Porcentaje del puntaje objetivo que suma cada esquiva perfecta con la lanza (de 0% a 100% en pasos de 5%; por ejemplo, 10% de 10000 suma 1000 puntos; 0% lo desactiva).%>;
+			}
+		}
+	}
+}

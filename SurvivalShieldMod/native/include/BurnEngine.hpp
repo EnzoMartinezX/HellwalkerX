@@ -23,7 +23,7 @@ public:
     static constexpr double kTickDamagePct = 0.03;
     static constexpr int kMaxTicks = 8;
     static constexpr std::int64_t kTickIntervalMs = 500;
-    static constexpr std::size_t kMaxConcurrent = 16;
+    static constexpr std::size_t kMaxConcurrent = 32;
     // Embedded idAIHealth (+0x2FE0) floats inside idAI (Update 5 build).
     static constexpr std::size_t kMaxHealthFieldOffset = 0x2FFC;
     static constexpr std::size_t kHealthFieldOffset = 0x301C;
@@ -31,7 +31,10 @@ public:
     // baseHealthHint: best known approximation of the victim's MAX health
     // (pre-impact health when available). The engine keeps the largest
     // value ever observed per burn so later ticks stay calibrated.
-    void StartOrRefresh(const void* entity, float baseHealthHint);
+    // tickDamagePct: fraction of baseMaxHealth dealt per tick (default 0.03 = 3%).
+    void StartOrRefresh(const void* entity,
+                        float baseHealthHint,
+                        double tickDamagePct = kTickDamagePct);
 
     void StopAll();
     std::size_t ActiveCount() const;
@@ -43,6 +46,7 @@ private:
     struct Burn {
         const void* entity;
         float baseMaxHealth;
+        double tickDamagePct;
         std::int64_t nextTickAtMs;
         int ticksLeft;
     };

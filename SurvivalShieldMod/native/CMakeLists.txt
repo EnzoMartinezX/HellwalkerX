@@ -16,6 +16,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 add_library(SurvivalShieldCore STATIC
     src/SurvivalShieldCore.cpp
     src/SettingsStore.cpp
+    src/DlcDetector.cpp
     src/ModLibrary.cpp
     src/DeclReader.cpp
     src/ModsMenu.cpp
@@ -116,7 +117,7 @@ set_target_properties(SurvivalShieldNoHooks PROPERTIES PREFIX "" OUTPUT_NAME "Su
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(SurvivalShieldTests tests/SurvivalShieldTests.cpp)
+    add_executable(SurvivalShieldTests tests/SurvivalShieldTests.cpp src/BurnEngine.cpp)
     target_link_libraries(SurvivalShieldTests PRIVATE SurvivalShieldCore)
     target_compile_definitions(SurvivalShieldTests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0602)
     add_test(NAME SurvivalShieldCoreAndSettings COMMAND SurvivalShieldTests)

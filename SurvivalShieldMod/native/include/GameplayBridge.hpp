@@ -12,4 +12,8 @@ bool InstallGameplayBridge();
 // and no live score exists.
 bool GetLiveScore(unsigned long long* scorePoints, int* targetScore, bool* supercharged);
 
+// Reports whether DLC1 (Chain Spear) is currently available for this player
+// and whether ownership has been verified against the engine entitlement store.
+bool GetDlc1Status(bool* owned, bool* verified) noexcept;
+
 } // namespace survival_shield

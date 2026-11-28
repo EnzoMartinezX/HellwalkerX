@@ -415,7 +415,9 @@ bool survival_shield::BridgeGetValues(BridgeValues* out) {
         const auto config = g_core->GetConfig();
         *out = BridgeValues{config.enabled, config.targetScore,
                             config.pctFodder, config.pctHeavy, config.pctSuperheavy,
-                            config.poweredDashDamage, config.parryPct, config.skipIntro};
+                            config.poweredDashDamage, config.parryPct, config.skipIntro,
+                            config.spearEnabled, config.spearFirePct,
+                            config.spearParryPct, config.spearDodgePct};
         return true;
     } catch (...) {
         return false;
@@ -441,6 +443,10 @@ bool survival_shield::BridgeSetValues(const BridgeValues& values) {
         const int boundedParry = std::clamp(values.parryPct, 0, 50);
         config.parryPct = ((boundedParry + 5) / 10) * 10;
         config.skipIntro = values.skipIntro;
+        config.spearEnabled = values.spearEnabled;
+        config.spearFirePct = survival_shield::SurvivalShieldCore::NormalizeSpearFirePct(values.spearFirePct);
+        config.spearParryPct = survival_shield::SurvivalShieldCore::NormalizeSpearChargePct(values.spearParryPct);
+        config.spearDodgePct = survival_shield::SurvivalShieldCore::NormalizeSpearChargePct(values.spearDodgePct);
 
         // The settings page re-syncs continuously; skip the file write when
         // nothing actually changed.
@@ -450,7 +456,11 @@ bool survival_shield::BridgeSetValues(const BridgeValues& values) {
             current.pctSuperheavy == config.pctSuperheavy &&
             current.poweredDashDamage == config.poweredDashDamage &&
             current.parryPct == config.parryPct &&
-            current.skipIntro == config.skipIntro && !g_settingsDirty) {
+            current.skipIntro == config.skipIntro &&
+            current.spearEnabled == config.spearEnabled &&
+            current.spearFirePct == config.spearFirePct &&
+            current.spearParryPct == config.spearParryPct &&
+            current.spearDodgePct == config.spearDodgePct && !g_settingsDirty) {
             return true;
         }
 
@@ -459,20 +469,27 @@ bool survival_shield::BridgeSetValues(const BridgeValues& values) {
             current.pctSuperheavy != config.pctSuperheavy ||
             current.poweredDashDamage != config.poweredDashDamage ||
             current.parryPct != config.parryPct ||
-            current.skipIntro != config.skipIntro) {
+            current.skipIntro != config.skipIntro ||
+            current.spearEnabled != config.spearEnabled ||
+            current.spearFirePct != config.spearFirePct ||
+            current.spearParryPct != config.spearParryPct ||
+            current.spearDodgePct != config.spearDodgePct) {
             g_core->SetConfig(config);
         }
         const auto applied = g_core->GetConfig();
         const bool saved = PersistSettingsLocked(applied);
         if (saved) {
-            wchar_t line[192]{};
-            swprintf_s(line, L"Hellwalker: enabled=%u target=%d pctFodder=%u%% pctHeavy=%u%% pctSuperheavy=%u%% dashDamage=%d parryPct=%d%% skipIntro=%u",
+            wchar_t line[320]{};
+            swprintf_s(line,
+                       L"Hellwalker: enabled=%u target=%d pctFodder=%u%% pctHeavy=%u%% pctSuperheavy=%u%% dashDamage=%d parryPct=%d%% skipIntro=%u spear=%u spearFire=%d%% spearParry=%d%% spearDodge=%d%%",
                        applied.enabled ? 1U : 0U, applied.targetScore,
                        static_cast<unsigned>(applied.pctFodder),
                        static_cast<unsigned>(applied.pctHeavy),
                        static_cast<unsigned>(applied.pctSuperheavy),
                        applied.poweredDashDamage, applied.parryPct,
-                       applied.skipIntro ? 1U : 0U);
+                       applied.skipIntro ? 1U : 0U,
+                       applied.spearEnabled ? 1U : 0U, applied.spearFirePct,
+                       applied.spearParryPct, applied.spearDodgePct);
             survival_shield::LogLine(line);
         }
         return saved;
@@ -541,4 +558,23 @@ extern "C" __declspec(dllexport) BOOL WINAPI SurvivalShield_RescanModLibrary() n
     } catch (...) {
         return FALSE;
     }
+}
+
+extern "C" __declspec(dllexport) BOOL WINAPI SurvivalShield_GetDlc1Status(
+    BOOL* owned, BOOL* verified) noexcept {
+    if (owned == nullptr || verified == nullptr) {
+        return FALSE;
+    }
+#ifdef SURVIVALSHIELD_UI_BRIDGE
+    bool dlcOwned = false;
+    bool dlcVerified = false;
+    if (survival_shield::GetDlc1Status(&dlcOwned, &dlcVerified)) {
+        *owned = dlcOwned ? TRUE : FALSE;
+        *verified = dlcVerified ? TRUE : FALSE;
+        return TRUE;
+    }
+#endif
+    *owned = FALSE;
+    *verified = FALSE;
+    return FALSE;
 }

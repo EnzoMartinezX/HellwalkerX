@@ -1,0 +1,18 @@
+{
+	edit = {
+		localizations = {
+			"english" = {
+				num = 1;
+				item[0] = <%Spear sweep parry charge (%)%>;
+			}
+			"spanish" = {
+				num = 1;
+				item[0] = <%Aporte por parry de barrida (%)%>;
+			}
+			"latin_spanish" = {
+				num = 1;
+				item[0] = <%Aporte por parry de barrida (%)%>;
+			}
+		}
+	}
+}

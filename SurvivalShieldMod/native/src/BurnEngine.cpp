@@ -33,10 +33,16 @@ std::int64_t BurnEngine::NowMs() noexcept {
     return static_cast<std::int64_t>(GetTickCount64());
 }
 
-void BurnEngine::StartOrRefresh(const void* entity, float baseHealthHint) {
+void BurnEngine::StartOrRefresh(const void* entity,
+                                float baseHealthHint,
+                                double tickDamagePct) {
     if (entity == nullptr) {
         return;
     }
+    if (!std::isfinite(tickDamagePct) || tickDamagePct <= 0.0) {
+        return;
+    }
+    tickDamagePct = std::clamp(tickDamagePct, 0.001, 0.25);
 
     // Clamp absurd hints (unmapped reads give garbage); a sane demon pool of
     // health fits well below this bound.
@@ -48,6 +54,7 @@ void BurnEngine::StartOrRefresh(const void* entity, float baseHealthHint) {
     for (Burn& burn : burns_) {
         if (burn.entity == entity) {
             burn.baseMaxHealth = std::max(burn.baseMaxHealth, baseHealthHint);
+            burn.tickDamagePct = tickDamagePct;
             burn.ticksLeft = kMaxTicks; // refreshable: impact restarts the window
             burn.nextTickAtMs = NowMs() + kTickIntervalMs;
             return;
@@ -57,7 +64,7 @@ void BurnEngine::StartOrRefresh(const void* entity, float baseHealthHint) {
     if (burns_.size() >= kMaxConcurrent) {
         return;
     }
-    burns_.push_back(Burn{entity, std::max(baseHealthHint, 1.0F),
+    burns_.push_back(Burn{entity, std::max(baseHealthHint, 1.0F), tickDamagePct,
                           NowMs() + kTickIntervalMs, kMaxTicks});
 }
 
@@ -100,7 +107,7 @@ int BurnEngine::Tick() {
         }
 
         burn.baseMaxHealth = std::max(burn.baseMaxHealth, health);
-        const float damage = static_cast<float>(burn.baseMaxHealth * kTickDamagePct);
+        const float damage = static_cast<float>(burn.baseMaxHealth * burn.tickDamagePct);
         const float next = std::max(health - damage, 1.0F);
         if (WriteHealth(burn.entity, next)) {
             ++applied;

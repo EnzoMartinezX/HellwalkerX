@@ -1,0 +1,24 @@
+{
+	edit = {
+		dataSet = "idUIDataSet_Settings_Controls";
+		propertyName = "controllerAimAssistStrength";
+		uiData = {
+			className = "idUIWidgetModel_Setting_Slider";
+			object = {
+				title = "ui/settings/game/hellwalker_spear_parry_points_title";
+				description = "ui/settings/game/hellwalker_spear_parry_points_desc";
+				isEnabled = {
+					command = {
+						className = "idUICommand_IsDLC1Available";
+					}
+				}
+				minValue = 0;
+				maxValue = 1;
+				precision = 0.05;
+				increment = 0.05;
+				displayFormat = "UI_NUMBER_FORMAT_PERCENT_ADJUSTED";
+				displayPrecision = 0;
+			}
+		}
+	}
+}

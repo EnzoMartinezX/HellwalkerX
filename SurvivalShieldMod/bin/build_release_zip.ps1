@@ -1,9 +1,9 @@
-# Empaqueta una version lista para jugadores (GitHub Releases v1.0.0)
+# Empaqueta una version lista para jugadores (GitHub Releases v2.0.0)
 # con los binarios compilados (SurvivalShield.dll + SurvivalShieldLoader.exe),
 # los scripts, assets, docs, patch_u5.py y los mods base (Hellwalker + SkipIntro),
 # excluyendo native/build, archivos .pdb/.lib/.obj y mods de terceros.
 param(
-    [string]$Version = 'v1.0.0',
+    [string]$Version = 'v2.0.0',
     [string]$OutZip = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) "release\Hellwalker_${Version}_Release.zip")
 )
 

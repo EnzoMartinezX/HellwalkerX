@@ -4,7 +4,7 @@
 		attributes = {
 			object = {
 				settingsSections = {
-					num = 1;
+					num = 2;
 					item[0] = {
 						settingsList = {
 							num = 7;
@@ -17,6 +17,16 @@
 							item[6] = "game/hellwalker_parry_points";
 						}
 						sectionName = "ui/settings/game/hellwalker_section";
+					}
+					item[1] = {
+						settingsList = {
+							num = 4;
+							item[0] = "game/hellwalker_spear_enabled";
+							item[1] = "game/hellwalker_spear_fire_damage";
+							item[2] = "game/hellwalker_spear_parry_points";
+							item[3] = "game/hellwalker_spear_dodge_points";
+						}
+						sectionName = "ui/settings/game/hellwalker_spear_section";
 					}
 				}
 			}

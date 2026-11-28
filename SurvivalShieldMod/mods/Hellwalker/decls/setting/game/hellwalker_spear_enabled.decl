@@ -1,0 +1,33 @@
+{
+	edit = {
+		dataSet = "idUIDataSet_Settings_Controls";
+		propertyName = "adaptiveTriggerEnabled";
+		uiData = {
+			className = "idUIWidgetModel_Setting_RadioButton";
+			object = {
+				title = "ui/settings/game/hellwalker_spear_enabled_title";
+				description = "ui/settings/game/hellwalker_spear_enabled_desc";
+				isEnabled = {
+					command = {
+						className = "idUICommand_IsDLC1Available";
+					}
+				}
+				items = {
+					num = 2;
+					item[0] = {
+						name = {
+							format = "ui/settings/option_off";
+						}
+					}
+					item[1] = {
+						name = {
+							format = "ui/settings/option_on";
+						}
+						value = 1;
+					}
+				}
+				useBoolForSetting = true;
+			}
+		}
+	}
+}

@@ -15,6 +15,11 @@ struct BridgeValues {
     // Renames the intro-skip mod folder before the next launch (handled by
     // PlaySurvivalShield.bat); the game itself cannot toggle resource mods.
     bool skipIntro = true;
+    // DLC Chain Spear supercharge sharing the same Hellwalker charge pool.
+    bool spearEnabled = true;
+    int spearFirePct = 25;       // 0..80, step 5; total % of target max HP over 4s (8 ticks); 0 disables fire
+    int spearParryPct = 10;      // 0..100, step 5; % of targetScore per Spear sweep parry; 0 disables
+    int spearDodgePct = 10;      // 0..100, step 5; % of targetScore per Spear perfect dodge; 0 disables
 };
 
 // false when the native core is not initialized (hooks must keep passthrough).

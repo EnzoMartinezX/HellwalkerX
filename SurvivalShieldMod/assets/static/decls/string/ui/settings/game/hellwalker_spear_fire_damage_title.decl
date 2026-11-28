@@ -1,0 +1,18 @@
+{
+	edit = {
+		localizations = {
+			"english" = {
+				num = 1;
+				item[0] = <%Spear fire damage (%)%>;
+			}
+			"spanish" = {
+				num = 1;
+				item[0] = <%Daño de fuego de la lanza (%)%>;
+			}
+			"latin_spanish" = {
+				num = 1;
+				item[0] = <%Daño de fuego de la lanza (%)%>;
+			}
+		}
+	}
+}

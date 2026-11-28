@@ -76,6 +76,9 @@ SurvivalShieldCore::SurvivalShieldCore(ModConfig config)
     config_.pctHeavy = std::clamp(config_.pctHeavy, 0, 100);
     config_.pctSuperheavy = std::clamp(config_.pctSuperheavy, 0, 100);
     config_.parryPct = NormalizeParryPct(config_.parryPct);
+    config_.spearFirePct = NormalizeSpearFirePct(config_.spearFirePct);
+    config_.spearParryPct = NormalizeSpearChargePct(config_.spearParryPct);
+    config_.spearDodgePct = NormalizeSpearChargePct(config_.spearDodgePct);
 }
 
 void SurvivalShieldCore::SetConfig(ModConfig config) {
@@ -86,6 +89,9 @@ void SurvivalShieldCore::SetConfig(ModConfig config) {
     config.pctHeavy = std::clamp(config.pctHeavy, 0, 100);
     config.pctSuperheavy = std::clamp(config.pctSuperheavy, 0, 100);
     config.parryPct = NormalizeParryPct(config.parryPct);
+    config.spearFirePct = NormalizeSpearFirePct(config.spearFirePct);
+    config.spearParryPct = NormalizeSpearChargePct(config.spearParryPct);
+    config.spearDodgePct = NormalizeSpearChargePct(config.spearDodgePct);
     config_ = config;
 }
 
@@ -250,6 +256,39 @@ int SurvivalShieldCore::NormalizeParryPct(int value) noexcept {
     constexpr int step = 10;
     const int bounded = std::clamp(value, minimum, maximum);
     return ((bounded + step / 2) / step) * step;
+}
+
+int SurvivalShieldCore::NormalizeSpearFirePct(int value) noexcept {
+    constexpr int minimum = 0;
+    constexpr int maximum = 80;
+    constexpr int step = 5;
+    const int bounded = std::clamp(value, minimum, maximum);
+    return ((bounded + step / 2) / step) * step;
+}
+
+int SurvivalShieldCore::NormalizeSpearChargePct(int value) noexcept {
+    constexpr int minimum = 0;
+    constexpr int maximum = 100;
+    constexpr int step = 5;
+    const int bounded = std::clamp(value, minimum, maximum);
+    return ((bounded + step / 2) / step) * step;
+}
+
+double SurvivalShieldCore::SpearFireTickPctFor(int spearFirePct) noexcept {
+    const int totalPct = NormalizeSpearFirePct(spearFirePct);
+    if (totalPct <= 0) {
+        return 0.0;
+    }
+    return (static_cast<double>(totalPct) / 100.0) / 8.0;
+}
+
+double SurvivalShieldCore::SpearChargePointsFor(int targetScore, int spearChargePct) noexcept {
+    const int pct = NormalizeSpearChargePct(spearChargePct);
+    if (pct <= 0 || targetScore <= 0) {
+        return 0.0;
+    }
+    return static_cast<double>(NormalizeTargetScore(targetScore)) *
+           static_cast<double>(pct) / 100.0;
 }
 
 double SurvivalShieldCore::ParryPointsFor(int targetScore, int parryPct) noexcept {

@@ -1,0 +1,18 @@
+{
+	edit = {
+		localizations = {
+			"english" = {
+				num = 1;
+				item[0] = <%Enable or disable Hellwalker supercharge on Chain Spear Stab, Throw, and Slam. Shares the same charge counter as the Shield and builds charge through spear parries, perfect dodges, and empowerment gains.%>;
+			}
+			"spanish" = {
+				num = 1;
+				item[0] = <%Habilita o deshabilita la potenciación de Hellwalker para estocada, lanzamiento y embate con la lanza de cadenas. Comparte el mismo marcador que el escudo y acumula carga al desviar con barrida, esquivar o ganar potenciación.%>;
+			}
+			"latin_spanish" = {
+				num = 1;
+				item[0] = <%Habilita o deshabilita la potenciación de Hellwalker para estocada, lanzamiento y embate con la lanza de cadenas. Comparte el mismo marcador que el escudo y acumula carga al desviar con barrida, esquivar o ganar potenciación.%>;
+			}
+		}
+	}
+}

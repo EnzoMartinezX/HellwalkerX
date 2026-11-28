@@ -1,9 +1,32 @@
-# Hellwalker & Mod Library — DOOM: The Dark Ages (Update 5)
+# Hellwalker v2.0.0 & Mod Library — DOOM: The Dark Ages (Update 5)
 
-**Hellwalker** es un proyecto para **DOOM: The Dark Ages (Steam Update 5)** con dos objetivos principales:
+**Hellwalker** es un proyecto para **DOOM: The Dark Ages (Steam Update 5)** con soporte completo para la campaña base y la campaña del **DLC1**, con dos objetivos principales:
 
-1. **Mecánica de combate Hellwalker (Escudo de Supervivencia):** añade un sistema de carga ofensiva para el escudo alimentado por las bajas del Slayer y los bloqueos perfectos (*parrys*), que transforma la embestida del escudo en un impacto crítico capaz de incendiar a los demonios.
-2. **Biblioteca y Gestor Integrado de Mods (`Extras -> Mods`):** incorpora un apartado nativo dentro del menú del juego para que cualquier jugador pueda organizar, activar (`Sí`) o desactivar (`No`) mods propios o de otros creadores sin tener que mover ni borrar archivos manualmente antes de cada partida.
+1. **Mecánica de combate Hellwalker (Escudo + Lanza de Cadenas del DLC1):** añade un sistema de carga ofensiva compartido entre el escudo y la Lanza de Cadenas, alimentado por bajas del Slayer, parrys y esquives perfectos, que potencia el impacto con daño crítico escalado, efectos de área y quemadura nativa.
+2. **Biblioteca y Gestor Integrado de Mods (`Extras -> Mods`):** incorpora un apartado nativo dentro del menú del juego para organizar, activar (`Sí`) o desactivar (`No`) mods propios o de terceros sin mover ni borrar archivos manualmente antes de cada partida.
+
+---
+
+## Novedades en v2.0.0
+
+- **Integración completa de la Lanza de Cadenas (DLC1):**
+  - Comparte el mismo marcador de 4 dígitos y la misma carga al `100 %` que el escudo: gastarla con la embestida del escudo **o** con cualquier ataque potenciado de la lanza reinicia el contador.
+  - **Tres ataques potenciados integrados:**
+    - **Estocada (*Stab*):** daño crítico escalado + fuego configurable + explosión eléctrica (*Shock*, `+20 %` daño recibido / tambaleo) + explosión de ruptura de espectro (*break_spectre*, 30 m).
+    - **Lanzamiento cargado (*Throw*):** daño crítico escalado + ventana de ráfaga AoE (`400 ms`) cubriendo *Ignición de ectoplasma* (`spear_break_spectre_splash`) y *Rompemuros* (`throw_wall_break_splash`) + fuego configurable en sobrevivientes.
+    - **Embate aéreo (*Slam*):** impacto aéreo potenciado + onda expansiva + fuego configurable en sobrevivientes.
+  - **Cargas de marcador desde la lanza:** cada parry con la barrida (*Revés / Slapshot*), esquive perfecto (*Perfect Dodge*), desvío hitscan, ejecución (*Tributo de sangre*) y gema de arma suma puntos al marcador con porcentajes configurables por el jugador.
+- **Indicador visual en la retícula central (azul puro incandescente):**
+  - Al alcanzar el `100 %` de la carga Hellwalker, las barritas centrales de la lanza cambian en tiempo real a **azul puro incandescente** y vuelven automáticamente a su color original al consumir la carga.
+- **Nuevo subapartado `LANZA DE CADENAS` en `Extras -> Mods -> Hellwalker`:**
+  - `Lanza de cadenas Hellwalker` (`Sí` / `No`)
+  - `Daño de fuego de la lanza` (`0 % – 100 %`, 8 ticks en 4 s con VFX nativo)
+  - `Aporte por parry de lanza` (`0 % – 100 %` de la carga objetivo)
+  - `Aporte por esquive perfecto` (`0 % – 100 %` de la carga objetivo)
+- **Detección nativa y ultra ligera del DLC1:**
+  - Si el jugador no posee el DLC1, la sección **`LANZA DE CADENAS`** sigue visible en el menú pero **en gris y bloqueada** de forma nativa (`idUICommand_IsDLC1Available`).
+  - La verificación en tiempo de ejecución es *one-shot* (corre una sola vez al iniciar el juego y se detiene por completo: cero polling continuo, cero consumo extra de RAM y cero archivos en disco).
+- **Soporte completo para campaña del DLC1 (`GAME_TYPE_DLC1`):** el contador y la mecánica se activan automáticamente en misiones de campaña base y del DLC1, pausándose limpiamente en el menú principal y modos ajenos a la historia.
 
 ---
 
@@ -28,15 +51,23 @@ El proyecto está pensado para funcionar como base y repositorio local de mods d
 
 ## 2. Mecánica de Combate Hellwalker
 
-Desde **`Extras -> Mods -> Hellwalker`** podés configurar en tiempo real:
+Desde **`Extras -> Mods -> Hellwalker`** podés configurar en tiempo real tanto el **Escudo** como la **Lanza de Cadenas (DLC1)**:
 
-- **Hellwalker (`Sí` / `No`):** habilita o deshabilita la mecánica durante la partida.
-- **Carga objetivo de embestida:** puntuación necesaria para cargar la embestida potenciada del escudo (mostrada en el contador de 4 dígitos del HUD).
+### Escudo (Campaña base y DLC1)
+- **Hellwalker (`Sí` / `No`):** habilita o deshabilita la mecánica del escudo durante la partida.
+- **Carga objetivo de embestida:** puntuación necesaria para cargar la sobrecarga compartida (mostrada en el contador de 4 dígitos del HUD).
 - **Aporte por baja (Demonios menores / pesados / superpesados):** porcentaje de puntos que otorga cada categoría cuando la baja la realiza el Slayer (`100` base en menores, `300` en pesados, `1000` en superpesados y jefes).
 - **Aporte por bloqueo (`Parry`):** porcentaje de la carga objetivo que suma cada bloqueo exitoso con el escudo.
 - **Embestida potenciada + Quemadura:**
-  - Al llegar al `100 %` de la carga objetivo (`300` puntos por defecto), el próximo *Shield Bash* consume la carga e inflige daño crítico escalado según la vida máxima y categoría del demonio (`100 %` en menores, `35 %` en pesados, `22 %` en superpesados, `12 %` en jefes).
+  - Al llegar al `100 %` de la carga objetivo, el próximo *Shield Bash* consume la carga e inflige daño crítico escalado según la vida máxima y categoría del demonio (`100 %` en menores, `35 %` en pesados, `22 %` en superpesados, `12 %` en jefes).
   - Si el demonio sobrevive al impacto, queda envuelto en llamas con el efecto visual nativo del motor y recibe **8 ticks** de quemadura (`3 %` de su vida máxima por tick, `24 %` adicional en `4` segundos).
+
+### Lanza de Cadenas (DLC1)
+- **Lanza de cadenas Hellwalker (`Sí` / `No`):** activa la mecánica compartida en los 3 ataques potenciados de la lanza (*Estocada*, *Lanzamiento cargado* y *Embate aéreo*).
+- **Daño de fuego de la lanza (`0 % – 100 %`):** porcentaje total de vida máxima que inflige la quemadura de la lanza repartido en 8 ticks de 500 ms (con el VFX de fuego nativo del motor).
+- **Aporte por parry de lanza (`0 % – 100 %`):** porcentaje de la carga objetivo sumado por cada parry con la barrida (*Revés / Slapshot*).
+- **Aporte por esquive perfecto (`0 % – 100 %`):** porcentaje de la carga objetivo sumado por cada esquive perfecto (*Perfect Dodge*) o desvío hitscan.
+- **Indicador en retícula:** al alcanzar el `100 %`, las barritas de carga de la lanza en el centro de la pantalla brillan en **azul puro incandescente** hasta que se consuma la sobrecarga.
 
 ---
 
@@ -53,7 +84,7 @@ Desde **`Extras -> Mods -> Hellwalker`** podés configurar en tiempo real:
 ## 4. Requisitos y uso rápido
 
 ### Requisitos
-- **DOOM: The Dark Ages** para PC (Steam Update 5).
+- **DOOM: The Dark Ages** para PC (Steam Update 5). *(El DLC1 es opcional: sin el DLC1, la sección de la Lanza aparece bloqueada en gris y todo el resto de Hellwalker funciona con normalidad).*
 - **Windows 10/11 x64** y **Python 3.10+**.
 - **`AtlanModLoader.exe`** ([EntityAtlan](https://github.com/FlavorfulGecko5/EntityAtlan/releases)) copiado en `%LOCALAPPDATA%\DOOMTheDarkAges\SurvivalShield\tools\AtlanModLoader.exe`.
 
@@ -75,4 +106,3 @@ Copy-Item SurvivalShieldMod/native/build/Release/SurvivalShieldLoader.exe Surviv
 
 - **Autor:** **HellwalkerX**
 - **Licencia:** Distribuido bajo la licencia [**Apache License 2.0**](LICENSE) (ver también [`NOTICE`](NOTICE)).
-

@@ -1,6 +1,7 @@
 #include "SettingsStore.hpp"
 #include "SurvivalShieldCore.hpp"
 #include "BurnEngine.hpp"
+#include "DlcDetector.hpp"
 #include "ModLibrary.hpp"
 #include "DeclReader.hpp"
 #include "ModsMenu.hpp"
@@ -271,6 +272,10 @@ void TestSettingsStore() {
     Check(parsed.pctFodder == 0, "valid zero percentage is loaded");
     Check(parsed.pctHeavy == 10, "text nested in another field cannot override a setting (default 10)");
     Check(parsed.parryPct == 10, "default parryPct is 10 percent");
+    Check(parsed.spearEnabled, "default spearEnabled is true");
+    Check(parsed.spearFirePct == 25, "default spearFirePct is 25 percent");
+    Check(parsed.spearParryPct == 10, "default spearParryPct is 10 percent");
+    Check(parsed.spearDodgePct == 10, "default spearDodgePct is 10 percent");
 
     ModConfig toSave{};
     toSave.enabled = false;
@@ -280,6 +285,10 @@ void TestSettingsStore() {
     toSave.pctHeavy = 66;
     toSave.pctSuperheavy = 140;
     toSave.parryPct = 23;
+    toSave.spearEnabled = false;
+    toSave.spearFirePct = 42;
+    toSave.spearParryPct = 18;
+    toSave.spearDodgePct = 37;
     Check(store.Save(toSave), "normalized settings are saved");
     ModConfig roundTrip = store.LoadOrDefault();
     Check(!roundTrip.enabled, "saved enabled state round-trips");
@@ -288,6 +297,33 @@ void TestSettingsStore() {
     Check(roundTrip.pctFodder == 33 && roundTrip.pctHeavy == 66 && roundTrip.pctSuperheavy == 100,
           "saved category percentages round-trip with clamping");
     Check(roundTrip.parryPct == 20, "saved parryPct normalizes to 10-percent steps (23 -> 20)");
+    Check(!roundTrip.spearEnabled, "saved spearEnabled state round-trips");
+    Check(roundTrip.spearFirePct == 40, "saved spearFirePct normalizes to 5-percent steps (42 -> 40)");
+    Check(roundTrip.spearParryPct == 20, "saved spearParryPct normalizes to 5-percent steps (18 -> 20)");
+    Check(roundTrip.spearDodgePct == 35, "saved spearDodgePct normalizes to 5-percent steps (37 -> 35)");
+
+    toSave.spearParryPct = 145;
+    toSave.spearDodgePct = -15;
+    Check(store.Save(toSave) && store.LoadOrDefault().spearParryPct == 100 &&
+              store.LoadOrDefault().spearDodgePct == 0,
+          "spear parry/dodge percentages clamp to [0..100]");
+    Check(SurvivalShieldCore::SpearChargePointsFor(10000, 10) == 1000.0,
+          "10 percent of 10000 target grants 1000 points per spear parry/dodge");
+    Check(SurvivalShieldCore::SpearChargePointsFor(5000, 25) == 1250.0,
+          "25 percent of 5000 target grants 1250 points");
+    Check(SurvivalShieldCore::SpearChargePointsFor(10000, 0) == 0.0,
+          "0 percent disables spear parry/dodge score contribution");
+
+    toSave.spearFirePct = 120;
+    Check(store.Save(toSave) && store.LoadOrDefault().spearFirePct == 80,
+          "spearFirePct clamps to max 80 percent");
+    toSave.spearFirePct = -10;
+    Check(store.Save(toSave) && store.LoadOrDefault().spearFirePct == 0,
+          "spearFirePct clamps to min 0 percent");
+    Check(SurvivalShieldCore::SpearFireTickPctFor(0) == 0.0,
+          "spear fire 0% disables fire ticks");
+    Check(SurvivalShieldCore::SpearFireTickPctFor(40) == 0.05,
+          "spear fire 40% total equals 5% per tick across 8 ticks");
 
     toSave.parryPct = 75;
     Check(store.Save(toSave) && store.LoadOrDefault().parryPct == 50,
@@ -307,6 +343,20 @@ void TestSettingsStore() {
           "burn tick deals 3% of max HP per tick");
     Check(BurnEngine::kMaxTicks == 8,
           "burn window runs 8 ticks (24% total over 4s)");
+    {
+        std::vector<char> dummyAi(BurnEngine::kHealthFieldOffset + sizeof(float), 0);
+        float hp = 1000.0F;
+        std::memcpy(dummyAi.data() + BurnEngine::kHealthFieldOffset, &hp, sizeof(hp));
+        BurnEngine burnTest;
+        burnTest.StartOrRefresh(dummyAi.data(), 1000.0F, 0.0);
+        Check(burnTest.ActiveCount() == 0,
+              "zero burn tick percentage does not start a burn");
+        burnTest.StartOrRefresh(dummyAi.data(), 1000.0F,
+                                SurvivalShieldCore::SpearFireTickPctFor(40));
+        Check(burnTest.ActiveCount() == 1,
+              "positive spear burn tick percentage starts a burn");
+        burnTest.StopAll();
+    }
 
     Check(SurvivalShieldCore::SuperchargedBashDamageFor(2000, 1000.0F, DemonCategory::Fodder) == 2000.0F,
           "fodder bash respects configured floor");
@@ -741,6 +791,67 @@ void TestModsMenu() {
     std::filesystem::remove_all(tempRoot, error);
 }
 
+void TestDlcDetector() {
+    using namespace survival_shield;
+
+    const auto tempRoot = std::filesystem::temp_directory_path() /
+                          (L"HellwalkerDlcTest-" +
+                           std::to_wstring(GetCurrentProcessId()) + L"-" +
+                           std::to_wstring(GetTickCount64()));
+    std::error_code error;
+    std::filesystem::create_directories(tempRoot, error);
+    Check(!error, "temporary DLC test directory is created");
+    if (error) {
+        return;
+    }
+
+    Check(!DetectDlc1FilesOnDisk(tempRoot), "game directory without base/game/dlc reports no DLC1 files");
+
+    const auto dlcMapDir = tempRoot / L"base" / L"game" / L"dlc" / L"m15_hub";
+    std::filesystem::create_directories(dlcMapDir, error);
+    Check(!DetectDlc1FilesOnDisk(tempRoot), "empty base/game/dlc subfolder does not count as DLC1 installed");
+
+    {
+        std::ofstream f(dlcMapDir / L"m15_hub.resources", std::ios::binary | std::ios::trunc);
+        f << "stub";
+    }
+    Check(DetectDlc1FilesOnDisk(tempRoot), "presence of m15_hub.resources detects DLC1 files on disk");
+
+    // Persistence round-trip
+    const auto stateFile = tempRoot / L"dlc_state.json";
+    DlcState saved{};
+    saved.known = true;
+    saved.dlc1Owned = false;
+    saved.hadDlc1Files = true;
+    saved.source = "engine_entitlement";
+    Check(SaveDlcState(stateFile, saved), "dlc_state.json saves atomically");
+    const DlcState loaded = LoadDlcState(stateFile);
+    Check(loaded.known && !loaded.dlc1Owned && loaded.hadDlc1Files &&
+              loaded.source == "engine_entitlement",
+          "dlc_state.json round-trips NOT_OWNED state with disk flag");
+
+    saved.dlc1Owned = true;
+    saved.source = "live_dlc1_map";
+    Check(SaveDlcState(stateFile, saved), "dlc_state.json updates cleanly");
+    const DlcState reloaded = LoadDlcState(stateFile);
+    Check(reloaded.known && reloaded.dlc1Owned && reloaded.source == "live_dlc1_map",
+          "dlc_state.json round-trips OWNED state");
+
+    // Resolution truth table
+    Check(ResolveDlc1Availability(true, true, false, false),
+          "verified engine ownership enables DLC1 even without disk flag");
+    Check(!ResolveDlc1Availability(true, false, true, false),
+          "verified engine non-ownership disables DLC1 even if files exist on disk");
+    Check(ResolveDlc1Availability(false, false, true, false),
+          "unverified engine falls back to disk presence (true)");
+    Check(!ResolveDlc1Availability(false, false, false, false),
+          "unverified engine falls back to disk presence (false)");
+    Check(ResolveDlc1Availability(true, false, false, true),
+          "actively playing a DLC1 map always enables DLC1 features");
+
+    std::filesystem::remove_all(tempRoot, error);
+}
+
 } // namespace
 
 int main() {
@@ -751,6 +862,7 @@ int main() {
     TestDeclReader();
     TestModLibraryDeclFichas();
     TestModsMenu();
+    TestDlcDetector();
 
     if (g_failures != 0) {
         std::cerr << g_failures << " SurvivalShield check(s) failed.\n";
