@@ -198,6 +198,125 @@ HOOK_SPECS = [
         "prologue": bytes.fromhex("48895C2408"),
         "slot": MYDATA_RVA + 0x60,
     },
+    {
+        "name": "campaign_diff",
+        "symbol": "idUICommand_CampaignSetDifficulty_RunImpl",
+        "entry": 0x01D4A980,
+        "prologue": bytes.fromhex("40574883EC40"),
+        "slot": MYDATA_RVA + 0x68,
+    },
+    {
+        "name": "spawn_ai",
+        "symbol": "idEncounterManager_SpawnAIInternal",
+        "entry": 0x013FCF60,
+        "prologue": bytes.fromhex("48895C2408"),
+        "slot": MYDATA_RVA + 0x70,
+    },
+    {
+        "name": "spawn_empowered",
+        "symbol": "idEncounterManager_Event_SpawnSingleEmpoweredAI",
+        "entry": 0x013D1320,
+        "prologue": bytes.fromhex("48895C2418"),
+        "slot": MYDATA_RVA + 0x78,
+    },
+    {
+        "name": "coll_clear",
+        "symbol": "idCollectibleManager_ClearPerSlotCollectibles",
+        "entry": 0x019253E0,
+        "prologue": bytes.fromhex("48895C2408"),
+        "slot": MYDATA_RVA + 0x80,
+    },
+    {
+        "name": "coll_slot",
+        "symbol": "idCollectibleManager_GetAcquiredCollectibleListForCurrentGameSlot",
+        "entry": 0x01925460,
+        "prologue": bytes.fromhex("48895C2408"),
+        "slot": MYDATA_RVA + 0x88,
+    },
+    {
+        "name": "target_spawn",
+        "symbol": "idTarget_Spawn_SpawnEntity",
+        "entry": 0x0154EB20,
+        "prologue": bytes.fromhex("405556574154"),
+        "slot": MYDATA_RVA + 0x90,
+    },
+    {
+        "name": "logic_spawn_fx",
+        "symbol": "LogicNodeSpawnFX_Execute",
+        "entry": 0x017FBB70,
+        "prologue": bytes.fromhex("4C8BDC5557"),
+        "slot": MYDATA_RVA + 0x98,
+    },
+    {
+        "name": "boss_hud_show",
+        "symbol": "idAIComponent_HUD_ShowHealthBar",
+        "entry": 0x01039050,
+        "prologue": bytes.fromhex("40574883EC20"),
+        "slot": MYDATA_RVA + 0xA0,
+    },
+    {
+        "name": "boss_hud_hide",
+        "symbol": "idAIComponent_HUD_HideHealthBar",
+        "entry": 0x01038FB0,
+        "prologue": bytes.fromhex("40574883EC20"),
+        "slot": MYDATA_RVA + 0xA8,
+    },
+    {
+        "name": "boss_hud_dtor",
+        "symbol": "idAIComponent_HUD_Dtor",
+        "entry": 0x01038F20,
+        "prologue": bytes.fromhex("40574883EC20"),
+        "slot": MYDATA_RVA + 0xB0,
+    },
+    {
+        "name": "boss_hud_upd",
+        "symbol": "idAIComponent_HUD_Update",
+        "entry": 0x01039120,
+        "prologue": bytes.fromhex("4889742418"),
+        "slot": MYDATA_RVA + 0xB8,
+    },
+    {
+        "name": "hud_scr_preupd",
+        "symbol": "idUIWidget_Hud_Screen_PreUpdate_Impl",
+        "entry": 0x01F09B20,
+        "prologue": bytes.fromhex("40534883EC20"),
+        "slot": MYDATA_RVA + 0xC0,
+    },
+    {
+        "name": "boss_scr_dtor",
+        "symbol": "idUIWidget_Hud_Screen_Boss_Dtor",
+        "entry": 0x0261E4C0,
+        "prologue": bytes.fromhex("48895C2408"),
+        "slot": MYDATA_RVA + 0xC8,
+    },
+    {
+        "name": "boss_bar_bcast",
+        "symbol": "idUIWidget_Hud_Boss_HealthBar_OnBossDataBroadcast",
+        "entry": 0x01E6D3D0,
+        "prologue": bytes.fromhex("405557488BEC"),
+        "slot": MYDATA_RVA + 0xD0,
+    },
+    {
+        "name": "boss_bar_deact",
+        "symbol": "idUIWidget_Hud_Boss_HealthBar_OnDeactivate_Impl",
+        "entry": 0x01E6D760,
+        "prologue": bytes.fromhex("40534883EC20"),
+        "slot": MYDATA_RVA + 0xD8,
+    },
+]
+
+# Extra vanilla campaign save slots (AUTOSAVE10, AUTOSAVE11):
+# idPlayerProfile::Serialize reads per-slot "GAME-AUTOSAVE%d" entries in a loop
+# comparing eax < 0x0B (0..10). Raising the upper bound to 0x0D (0..12) lets the
+# dynamic profile map persist GAME-AUTOSAVE11 as well while remaining 100% safe
+# if the game is ever launched vanilla.
+EXTRA_BYTE_PATCHES = [
+    (
+        "Profile GAME-AUTOSAVE%d loop 0..12",
+        0x01B5572D,
+        bytes.fromhex("8B442458FFC08944245883F80B0F8C20FDFFFF"),
+        bytes.fromhex("8B442458FFC08944245883F80D0F8C20FDFFFF"),
+    ),
 ]
 
 
@@ -308,6 +427,17 @@ def main(argv: list[str] | None = None) -> int:
         rva = off_to_rva(secs, first)
         forbidden_rvas.add(rva)
         print(f"atlan: {name} @ RVA 0x{rva:08X}")
+
+    for name, patch_rva, vanilla_bytes, patched_bytes in EXTRA_BYTE_PATCHES:
+        assert len(vanilla_bytes) == len(patched_bytes)
+        poff = rva_to_off(secs, patch_rva)
+        actual = bytes(data[poff : poff + len(vanilla_bytes)])
+        if actual != vanilla_bytes:
+            print(f"ERROR: byte patch '{name}' mismatch at 0x{patch_rva:08X}: {actual.hex()} != {vanilla_bytes.hex()}")
+            return 5
+        data[poff : poff + len(patched_bytes)] = patched_bytes
+        forbidden_rvas.add(patch_rva)
+        print(f"patch: {name} @ RVA 0x{patch_rva:08X}")
 
     for spec in HOOK_SPECS:
         forbidden_rvas.add(spec["entry"])

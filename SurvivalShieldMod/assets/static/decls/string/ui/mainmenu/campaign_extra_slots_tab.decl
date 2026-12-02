@@ -1,0 +1,66 @@
+{
+	edit = {
+		localizations = {
+			"arabic" = {
+				num = 1;
+				item[0] = <%الخانات 4-6%>;
+			}
+			"english" = {
+				num = 1;
+				item[0] = <%Slots 4-6%>;
+			}
+			"french" = {
+				num = 1;
+				item[0] = <%Emplacements 4-6%>;
+			}
+			"german" = {
+				num = 1;
+				item[0] = <%Plätze 4-6%>;
+			}
+			"italian" = {
+				num = 1;
+				item[0] = <%Slot 4-6%>;
+			}
+			"japanese" = {
+				num = 1;
+				item[0] = <%スロット 4-6%>;
+			}
+			"korean" = {
+				num = 1;
+				item[0] = <%슬롯 4-6%>;
+			}
+			"latin_spanish" = {
+				num = 1;
+				item[0] = <%Ranuras 4-6%>;
+			}
+			"polish" = {
+				num = 1;
+				item[0] = <%Miejsca 4-6%>;
+			}
+			"portuguese" = {
+				num = 1;
+				item[0] = <%Espaços 4-6%>;
+			}
+			"russian" = {
+				num = 1;
+				item[0] = <%Ячейки 4-6%>;
+			}
+			"simplified_chinese" = {
+				num = 1;
+				item[0] = <%槽位 4-6%>;
+			}
+			"spanish" = {
+				num = 1;
+				item[0] = <%Ranuras 4-6%>;
+			}
+			"traditional_chinese" = {
+				num = 1;
+				item[0] = <%欄位 4-6%>;
+			}
+			"turkish" = {
+				num = 1;
+				item[0] = <%Yuvalar 4-6%>;
+			}
+		}
+	}
+}

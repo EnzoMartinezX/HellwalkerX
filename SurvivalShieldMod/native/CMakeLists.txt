@@ -20,6 +20,7 @@ add_library(SurvivalShieldCore STATIC
     src/ModLibrary.cpp
     src/DeclReader.cpp
     src/ModsMenu.cpp
+    src/PurgaMode.cpp
 )
 target_include_directories(SurvivalShieldCore PUBLIC include)
 target_compile_definitions(SurvivalShieldCore PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0602)

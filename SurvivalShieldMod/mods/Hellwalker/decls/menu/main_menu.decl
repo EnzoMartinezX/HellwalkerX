@@ -16,6 +16,7 @@
 			"campaign_difficulty_presets" = "main_menu/campaign_difficulty_presets_shape";
 			"campaign_difficulty_presets_dlc" = "main_menu/campaign_difficulty_presets_shape_dlc";
 			"campaign_difficulty_presets_horde" = "main_menu/campaign_difficulty_presets_shape_horde";
+			"campaign_difficulty_purga" = "main_menu/campaign_difficulty_purga";
 			"campaign_difficulty_settings" = "main_menu/campaign_difficulty_settings_shape";
 			"campaign_difficulty_settings_dlc" = "main_menu/campaign_difficulty_settings_shape_dlc";
 			"campaign_difficulty_settings_horde" = "main_menu/campaign_difficulty_settings_shape_horde";
@@ -24,6 +25,7 @@
 			"campaign_difficulty_settings_ripatorium" = "main_menu/campaign_difficulty_settings_shape_ripatorium";
 			"campaign_saveslots" = "main_menu/campaign_saveslots";
 			"campaign_saveslots_dev" = "main_menu/campaign_saveslots_dev";
+			"campaign_saveslots_extra" = "main_menu/campaign_saveslots_extra";
 			"collectibles_selector" = "main_menu/collectibles_selector";
 			"credits" = "main_menu/credits";
 			"credits_dlc" = "main_menu/credits_dlc";

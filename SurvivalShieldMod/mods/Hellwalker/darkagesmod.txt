@@ -2,8 +2,8 @@ modinfo = {
     name = "Hellwalker"
     game = "Doom The Dark Ages"
     author = "HellwalkerX"
-    description = "Hellwalker combat system (Shield + DLC1 Chain Spear) and integrated community mod library"
-    version = "2.0"
+    description = "Hellwalker v3.0: Shield & DLC1 Chain Spear combat system, Modo Purga (twin bosses), extra vanilla campaign slot, and community mod library"
+    version = "3.0"
     loadPriority = 1
     requiredVersion = 1
 }

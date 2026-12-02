@@ -5,6 +5,7 @@
 #include "ModLibrary.hpp"
 #include "DeclReader.hpp"
 #include "ModsMenu.hpp"
+#include "PurgaMode.hpp"
 
 #include <Windows.h>
 
@@ -852,6 +853,143 @@ void TestDlcDetector() {
     std::filesystem::remove_all(tempRoot, error);
 }
 
+void TestPurgaMode() {
+    using namespace survival_shield;
+
+    // 1) Slot key normalization
+    Check(NormalizePurgaSlotKey("  save_slot_0 \n") == "SAVE_SLOT_0",
+          "slot key trims whitespace and uppercases");
+    Check(NormalizePurgaSlotKey("").empty(), "empty slot key stays empty");
+
+    // 2) Entity name normalization
+    Check(NormalizePurgaEntityName("ai/heavy/leader/battleknight_1") ==
+              "ai/heavy/leader/battleknight",
+          "strips numeric instance suffix");
+    Check(NormalizePurgaEntityName("ai/heavy/leader/pinky_rider_tier1_2") ==
+              "ai/heavy/leader/pinky_rider_tier1",
+          "preserves tier1 suffix while stripping _2 instance number");
+    Check(NormalizePurgaEntityName("entityDef/ai/behemoth/vagary_boss_3.decl") ==
+              "ai/behemoth/vagary_boss",
+          "normalizes decl prefix and extension");
+
+    // 3) Purga boss/champion/leader classification: INCLUSIONS
+    const char* shouldClone[] = {
+        "ai/fodder/champion/soldier_shield_tier1_1",
+        "ai/fodder/soldier/soldier_shield_chaingun_champion_2",
+        "ai/heavy/champion/arachnotron_chaingun_1",
+        "ai/heavy/champion/arachnotron_armored_1",
+        "ai/heavy/champion/mancubus_mortar_1",
+        "ai/heavy/champion/mancubus_fire_1",
+        "ai/heavy/champion/pinky_rider_tier2_1",
+        "ai/superheavy/champion/tyrant_1",
+        "ai/heavy/leader/acolyte_1",
+        "ai/heavy/leader/battleknight_1",
+        "ai/heavy/leader/mancubus_fire_1",
+        "ai/heavy/leader/pinky_rider_tier1_1",
+        "ai/heavy/leader/pinky_rider_tier2_1",
+        "ai/heavy/leader/revenant_blood_1",
+        "ai/superheavy/leader/agaddon_hunter_1",
+        "ai/superheavy/leader/agaddon_hunter_boss_1",
+        "ai/superheavy/leader/komodo_1",
+        "ai/superheavy/leader/komodo_boss_1",
+        "ai/superheavy/leader/tyrant_1",
+        "ai/behemoth/vagary_boss_1",
+        "ai3_ai_behemoth_vagary_boss_1",
+        "ai3_ai_heavy_champion_mancubus_fire_1",
+        "ai3_ai_heavy_leader_battleknight_1",
+        "ai3_ai_superheavy_leader_komodo_boss_1",
+    };
+    for (const char* name : shouldClone) {
+        Check(ShouldClonePurgaBoss(name, false), name);
+    }
+
+    // Dynamically empowered regular demons should also clone
+    Check(ShouldClonePurgaBoss("ai/heavy/cyberdemon_1", true),
+          "dynamically empowered heavy demon clones");
+    Check(!ShouldClonePurgaBoss("ai/heavy/cyberdemon_1", false),
+          "non-empowered regular heavy demon does not clone");
+    Check(!ShouldClonePurgaBoss("ai/fodder/imp_1", false),
+          "regular fodder demon does not clone");
+
+    // 4) STRICT EXCLUSIONS: scripted story bosses, Titans, mounts, clones, turrets, hazards
+    const char* mustExclude[] = {
+        "ai/boss/kreed_maykr_1",
+        "ai/boss/kreed_maykr_phase_two_1",
+        "ai/boss/prince_ahzrak_1",
+        "ai/boss/prince_ahzrak_phase_two_1",
+        "ai/boss/prince_enhanced_1",
+        "ai/boss/prince_winged_1",
+        "ai/boss/prince_winged_final_phase_1",
+        "ai/boss/witch_1",
+        "ai/boss/cthulhu_mecha_1",
+        "ai/boss/cthulhu_mecha/cthulhu_mecha_clone_1",
+        "ai/titan/serf_1",
+        "ai/titan/serf_tier1_tutorial_1",
+        "ai/titan/cacodemon_giant_dragon_1",
+        "ai/titan/lostsoul_giant_1",
+        "ai/default_titan_1",
+        "ai/heavy/leader/pinky_rider_mount_1",
+        "ai/heavy/acolyte/acolyte_clone_1",
+        "ai/superheavy/turret/tyrant_1",
+        "ai/behemoth/turret/vagary_1",
+        "ai/ambient/buffpod_1",
+        "ai/superheavy/tyrant/power_stomp_spike_target_leader_1",
+        "ai/superheavy/tyrant/stomp_spike_clip_leader_1",
+        "ai/superheavy/agaddon_hunter/shield_large_1",
+        "ai3_ai_boss_witch_1",
+        "ai3_ai_boss_prince_ahzrak_1",
+        "ai3_ai_titan_serf_1",
+    };
+    for (const char* name : mustExclude) {
+        Check(!ShouldClonePurgaBoss(name, false), name);
+        Check(!ShouldClonePurgaBoss(name, true), name);
+    }
+
+    // 5) PurgaSlotStore persistence + pending new-game binding
+    const auto tempRoot = std::filesystem::temp_directory_path() /
+                          (L"HellwalkerPurgaTest-" +
+                           std::to_wstring(GetCurrentProcessId()) + L"-" +
+                           std::to_wstring(GetTickCount64()));
+    std::error_code error;
+    std::filesystem::create_directories(tempRoot, error);
+    Check(!error, "temp purga store dir created");
+    const auto storePath = (tempRoot / L"purga_slots.json").wstring();
+
+    {
+        PurgaSlotStore store(storePath);
+        Check(!store.IsSlotPurga("SAVE_SLOT_0"), "unknown slot defaults to non-Purga");
+        Check(store.SetSlotPurga("save_slot_1", true), "setting slot 1 Purga succeeds");
+        Check(store.IsSlotPurga("SAVE_SLOT_1"), "slot 1 reads back as Purga");
+        Check(!store.IsSlotPurga("SAVE_SLOT_0"), "slot 0 stays untouched");
+
+        store.SetPendingNewGamePurga(true);
+        Check(store.HasPendingNewGamePurga(), "pending Purga flag active");
+        bool applied = false;
+        Check(store.ConsumePendingIfApplicable("save_slot_2", &applied) && applied,
+              "pending Purga binds cleanly to slot 2");
+        Check(!store.HasPendingNewGamePurga(), "pending flag clears after consumption");
+        Check(store.IsSlotPurga("SAVE_SLOT_2"), "slot 2 is now Purga");
+    }
+
+    {
+        PurgaSlotStore reloaded(storePath);
+        Check(reloaded.Load(), "purga_slots.json reloads cleanly from disk");
+        Check(!reloaded.IsSlotPurga("SAVE_SLOT_0"), "reloaded slot 0 is non-Purga");
+        Check(reloaded.IsSlotPurga("SAVE_SLOT_1"), "reloaded slot 1 is Purga");
+        Check(reloaded.IsSlotPurga("SAVE_SLOT_2"), "reloaded slot 2 is Purga");
+
+        // Overwriting slot 1 with a normal difficulty disables Purga for slot 1 only
+        reloaded.SetPendingNewGamePurga(false);
+        bool applied = true;
+        Check(reloaded.ConsumePendingIfApplicable("SAVE_SLOT_1", &applied) && !applied,
+              "pending non-Purga clears slot 1");
+        Check(!reloaded.IsSlotPurga("SAVE_SLOT_1"), "slot 1 cleared to non-Purga");
+        Check(reloaded.IsSlotPurga("SAVE_SLOT_2"), "slot 2 still Purga");
+    }
+
+    std::filesystem::remove_all(tempRoot, error);
+}
+
 } // namespace
 
 int main() {
@@ -863,6 +1001,7 @@ int main() {
     TestModLibraryDeclFichas();
     TestModsMenu();
     TestDlcDetector();
+    TestPurgaMode();
 
     if (g_failures != 0) {
         std::cerr << g_failures << " SurvivalShield check(s) failed.\n";

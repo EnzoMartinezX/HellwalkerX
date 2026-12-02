@@ -1,0 +1,66 @@
+{
+	edit = {
+		localizations = {
+			"arabic" = {
+				num = 1;
+				item[0] = <%تطهير%>;
+			}
+			"english" = {
+				num = 1;
+				item[0] = <%Purge%>;
+			}
+			"french" = {
+				num = 1;
+				item[0] = <%Purge%>;
+			}
+			"german" = {
+				num = 1;
+				item[0] = <%Läuterung%>;
+			}
+			"italian" = {
+				num = 1;
+				item[0] = <%Purga%>;
+			}
+			"japanese" = {
+				num = 1;
+				item[0] = <%パージ%>;
+			}
+			"korean" = {
+				num = 1;
+				item[0] = <%숙청%>;
+			}
+			"latin_spanish" = {
+				num = 1;
+				item[0] = <%Purga%>;
+			}
+			"polish" = {
+				num = 1;
+				item[0] = <%Czystka%>;
+			}
+			"portuguese" = {
+				num = 1;
+				item[0] = <%Purga%>;
+			}
+			"russian" = {
+				num = 1;
+				item[0] = <%Чистка%>;
+			}
+			"simplified_chinese" = {
+				num = 1;
+				item[0] = <%净化%>;
+			}
+			"spanish" = {
+				num = 1;
+				item[0] = <%Purga%>;
+			}
+			"traditional_chinese" = {
+				num = 1;
+				item[0] = <%淨化%>;
+			}
+			"turkish" = {
+				num = 1;
+				item[0] = <%Arınma%>;
+			}
+		}
+	}
+}

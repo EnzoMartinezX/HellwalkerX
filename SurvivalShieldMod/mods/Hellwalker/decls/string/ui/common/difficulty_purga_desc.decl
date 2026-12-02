@@ -1,0 +1,111 @@
+{
+	edit = {
+		localizations = {
+			"arabic" = {
+				num = 7;
+				item[0] = <%صعوبة بمستوى الكابوس مع تحدٍ قاسٍ أمامك. يظهر كل بطل وقائد وزعيم فرعي في القصة مع توأمه. مزّق واسحق.%>;
+				item[2] = <%+ الأبطال والقادة والزعماء الفرعيون يظهرون بأزواج%>;
+				item[3] = <%+ الأعداء يهاجمون بقوة شديدة%>;
+				item[4] = <%+ الأعداء عدوانيون للغاية%>;
+			}
+			"english" = {
+				num = 7;
+				item[0] = <%Nightmare-level difficulty with a relentless trial ahead. Every campaign Champion, Banner Leader, and Arena Mini-Boss spawns alongside its twin. Rip and tear.%>;
+				item[2] = <%+ Champions, Leaders, and Mini-Bosses spawn in pairs%>;
+				item[3] = <%+ Enemies hit extremely hard%>;
+				item[4] = <%+ Enemies are extremely aggressive%>;
+			}
+			"french" = {
+				num = 7;
+				item[0] = <%Un défi du niveau de Cauchemar avec une épreuve impitoyable devant vous. Chaque champion, chef et mini-boss de la campagne apparaît avec son jumeau. Déchirez et lacérez.%>;
+				item[2] = <%+ Les champions, chefs et mini-boss apparaissent par paires%>;
+				item[3] = <%+ Les ennemis font extrêmement mal%>;
+				item[4] = <%+ Les ennemis sont extrêmement agressifs%>;
+			}
+			"german" = {
+				num = 7;
+				item[0] = <%Schwierigkeitsstufe auf Albtraum-Niveau mit einer gnadenlosen Prüfung. Jeder Champion, Anführer und Mini-Boss der Kampagne erscheint mit seinem Zwilling. Zerfetzen und zermalmen.%>;
+				item[2] = <%+ Champions, Anführer und Mini-Bosse erscheinen paarweise%>;
+				item[3] = <%+ Gegner verursachen extrem großen Schaden%>;
+				item[4] = <%+ Gegner sind extrem aggressiv%>;
+			}
+			"italian" = {
+				num = 7;
+				item[0] = <%Difficoltà al livello di Incubo con una prova spietata davanti a te. Ogni campione, leader e mini-boss della campagna appare insieme al suo gemello. Squarta e distruggi.%>;
+				item[2] = <%+ Campioni, leader e mini-boss appaiono in coppia%>;
+				item[3] = <%+ I colpi nemici sono estremamente potenti%>;
+				item[4] = <%+ I nemici sono estremamente aggressivi%>;
+			}
+			"japanese" = {
+				num = 7;
+				item[0] = <%ナイトメアと同等の難易度に加え、さらなる試練が待ち受ける。ストーリーのチャンピオン、リーダー、中ボスがすべて双子で出現。引き裂け。%>;
+				item[2] = <%+ チャンピオン、リーダー、中ボスが2体同時に出現%>;
+				item[3] = <%+ 敵の攻撃力が非常に高い%>;
+				item[4] = <%+ 敵が非常に攻撃的%>;
+			}
+			"korean" = {
+				num = 7;
+				item[0] = <%악몽 수준의 난이도에 가혹한 시련이 더해집니다. 캠페인의 모든 챔피언, 리더, 중간 보스가 쌍둥이로 출현합니다. 찢고 부숴라.%>;
+				item[2] = <%+ 챔피언, 리더, 중간 보스가 쌍으로 출현%>;
+				item[3] = <%+ 적의 공격력이 극단적으로 증가%>;
+				item[4] = <%+ 적의 호전성이 극단적으로 증가%>;
+			}
+			"latin_spanish" = {
+				num = 7;
+				item[0] = <%Modo de dificultad al nivel de Pesadilla, pero con un gran desafío por delante. Cada campeón, líder y minijefe del modo historia aparecerá junto a su gemelo. Mata y desgarra.%>;
+				item[2] = <%+ Campeones, líderes y minijefes duplicados%>;
+				item[3] = <%+ Los enemigos infligen un daño enorme%>;
+				item[4] = <%+ Los enemigos son extremadamente agresivos%>;
+			}
+			"polish" = {
+				num = 7;
+				item[0] = <%Poziom trudności równy Koszmarowi z bezlitosnym wyzwaniem przed tobą. Każdy czempion, przywódca i miniboss w kampanii pojawia się ze swoim bliźniakiem. Rozrywaj i niszcz.%>;
+				item[2] = <%+ Czempioni, przywódcy i minibossowie pojawiają się parami%>;
+				item[3] = <%+ Wrogowie zadają ekstremalnie wysokie obrażenia%>;
+				item[4] = <%+ Wrogowie są ekstremalnie agresywni%>;
+			}
+			"portuguese" = {
+				num = 7;
+				item[0] = <%Dificuldade no nível de Pesadelo, mas com um grande desafio pela frente. Cada campeão, líder e minichefe da história aparece junto de seu gêmeo. Rasgue e estraçalhe.%>;
+				item[2] = <%+ Campeões, líderes e minichefes aparecem em dobro%>;
+				item[3] = <%+ Os inimigos causam dano extremo%>;
+				item[4] = <%+ Os inimigos são extremamente agressivos%>;
+			}
+			"russian" = {
+				num = 7;
+				item[0] = <%Сложность уровня «Кошмар», но с суровым испытанием впереди. Каждый чемпион, лидер и мини-босс кампании появляется вместе со своим двойником. Рви и кромсай.%>;
+				item[2] = <%+ Чемпионы, лидеры и мини-боссы появляются парами%>;
+				item[3] = <%+ Враги наносят огромный урон%>;
+				item[4] = <%+ Враги крайне агрессивны%>;
+			}
+			"simplified_chinese" = {
+				num = 7;
+				item[0] = <%噩梦级难度，前方还有更残酷的试炼。战役中的每位冠军、领袖与小头目都将与孪生体一同现身。撕裂一切。%>;
+				item[2] = <%+ 冠军、领袖与小头目成双出现%>;
+				item[3] = <%+ 敌人伤害极高%>;
+				item[4] = <%+ 敌人极具攻击性%>;
+			}
+			"spanish" = {
+				num = 7;
+				item[0] = <%Modo de dificultad al nivel de Pesadilla, pero con un gran desafío por delante. Cada campeón, líder y minijefe del modo historia aparecerá junto a su gemelo. Mata y desgarra.%>;
+				item[2] = <%+ Campeones, líderes y minijefes duplicados%>;
+				item[3] = <%+ Los enemigos infligen un daño enorme%>;
+				item[4] = <%+ Los enemigos son extremadamente agresivos%>;
+			}
+			"traditional_chinese" = {
+				num = 7;
+				item[0] = <%惡夢級難度，前方還有更殘酷的試煉。戰役中的每位冠軍、領袖與小頭目都將與孿生體一同現身。撕裂一切。%>;
+				item[2] = <%+ 冠軍、領袖與小頭目成雙出現%>;
+				item[3] = <%+ 敵人傷害極高%>;
+				item[4] = <%+ 敵人極具攻擊性%>;
+			}
+			"turkish" = {
+				num = 7;
+				item[0] = <%Kâbus seviyesinde zorluk ve önünde amansız bir sınav. Hikâyedeki her şampiyon, lider ve ara bölüm sonu canavarı ikiziyle birlikte gelir. Parçala ve yok et.%>;
+				item[2] = <%+ Şampiyonlar, liderler ve ara boss'lar çift olarak çıkar%>;
+				item[3] = <%+ Düşmanlar aşırı yüksek hasar verir%>;
+				item[4] = <%+ Düşmanlar son derece saldırgandır%>;
+			}
+		}
+	}
+}

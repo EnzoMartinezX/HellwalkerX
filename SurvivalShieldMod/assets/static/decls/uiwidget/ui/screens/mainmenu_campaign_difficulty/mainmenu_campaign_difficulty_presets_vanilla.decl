@@ -1,0 +1,63 @@
+{
+	inherit = "ui/screens/mainmenu_campaign_difficulty/mainmenu_campaign_difficulty_presets";
+	edit = {
+		eventCommands = {
+			"UI_EVENT_MENU_ACTION_2" = {
+				command = {
+					className = "idUICommand_GoToScreen";
+					object = {
+						screen = "campaign_difficulty_purga";
+						transitionType = "MENU_TRANSITION_LATERAL";
+					}
+				}
+			}
+		}
+		eventDescriptors = {
+			"UI_EVENT_MENU_ACTION_2" = {
+				event = "UI_EVENT_MENU_ACTION_2";
+				displayName = "ui/common/difficulty_purga_tab";
+				priority = 299;
+			}
+		}
+		childWidgets = {
+			item[0] = {
+				modelOverride = {
+					object = {
+						navItems = {
+							item[0] = {
+								navItem = {
+									widget = "ui/screens/mainmenu_campaign_difficulty/button_difficulty_vanilla";
+								}
+							}
+							item[1] = {
+								navItem = {
+									widget = "ui/screens/mainmenu_campaign_difficulty/button_difficulty_vanilla";
+								}
+							}
+							item[2] = {
+								navItem = {
+									widget = "ui/screens/mainmenu_campaign_difficulty/button_difficulty_vanilla";
+								}
+							}
+							item[3] = {
+								navItem = {
+									widget = "ui/screens/mainmenu_campaign_difficulty/button_difficulty_vanilla";
+								}
+							}
+							item[4] = {
+								navItem = {
+									widget = "ui/screens/mainmenu_campaign_difficulty/button_difficulty_vanilla";
+								}
+							}
+							item[5] = {
+								navItem = {
+									widget = "ui/screens/mainmenu_campaign_difficulty/button_difficulty_vanilla";
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

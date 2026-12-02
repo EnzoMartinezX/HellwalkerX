@@ -98,6 +98,7 @@ $AppDataRoot      = Join-Path $env:LOCALAPPDATA 'DOOMTheDarkAges\SurvivalShield'
 $ExeCacheDir      = Join-Path $AppDataRoot 'exe-cache'
 $AtlanCacheDir    = Join-Path $AppDataRoot 'atlan-cache'
 $AtlanStagingDir  = Join-Path $AppDataRoot 'atlan-staging'
+$PurgaArtModDir   = Join-Path $AppDataRoot 'purga-art\HellwalkerPurgaArt'
 $SessionBakDir    = Join-Path $AppDataRoot 'session-backup'
 $ToolsDir         = Join-Path $AppDataRoot 'tools'
 $SessionStateFile = Join-Path $SessionBakDir 'session_active.json'
@@ -222,6 +223,7 @@ function Restore-Session {
     $gameMods = Join-Path $GameDir 'mods'
     $modArc   = Join-Path $GameDir 'base\modarchives'
     $modRes   = Join-Path $modArc 'common_mod.resources'
+    $modSdb   = Join-Path $modArc 'common_mod.streamdb'
 
     if (Test-Path -LiteralPath $SessionStateFile) {
         $state = Get-Content -LiteralPath $SessionStateFile -Raw | ConvertFrom-Json
@@ -243,6 +245,9 @@ function Restore-Session {
 
     if (Test-Path -LiteralPath $modRes) {
         Remove-Item -LiteralPath $modRes -Force -ErrorAction SilentlyContinue
+    }
+    if (Test-Path -LiteralPath $modSdb) {
+        Remove-Item -LiteralPath $modSdb -Force -ErrorAction SilentlyContinue
     }
     if (Test-Path -LiteralPath $modArc) {
         $remaining = @(Get-ChildItem -LiteralPath $modArc -Force -ErrorAction SilentlyContinue)
@@ -271,11 +276,18 @@ function Restore-Session {
 
 function Compute-ModsCacheKey([string]$VanillaSha, [string]$MetaSha, [string]$PkgSha) {
     $sb = New-Object System.Text.StringBuilder
-    [void]$sb.AppendLine("staging=active_only_v1")
+    [void]$sb.AppendLine("staging=active_only_v2")
     [void]$sb.AppendLine("vanilla=$VanillaSha")
     [void]$sb.AppendLine("meta=$MetaSha")
     [void]$sb.AppendLine("pkg=$PkgSha")
+    $allModDirs = New-Object System.Collections.Generic.List[System.IO.DirectoryInfo]
     foreach ($modDir in (Get-ActiveModDirectories)) {
+        [void]$allModDirs.Add($modDir)
+    }
+    if (Test-Path -LiteralPath (Join-Path $PurgaArtModDir 'darkagesmod.txt')) {
+        [void]$allModDirs.Add((Get-Item -LiteralPath $PurgaArtModDir))
+    }
+    foreach ($modDir in $allModDirs) {
         $modPrefixLen = $modDir.FullName.TrimEnd('\').Length + 1
         [void]$sb.AppendLine("MOD=$($modDir.Name)")
         $files = Get-ChildItem -LiteralPath $modDir.FullName -Recurse -File | Sort-Object FullName
@@ -318,8 +330,18 @@ $gameMeta = Join-Path $GameDir 'base\meta.resources'
 $gamePkg  = Join-Path $GameDir 'base\packagemapspec.json'
 $gameMods = Join-Path $GameDir 'mods'
 
-if (-not (Test-Path -LiteralPath $ManifestPath) -or -not (Test-Path -LiteralPath $ModExePath)) {
-    $patchScript = Join-Path $ModRoot 'native\tools\patch_u5.py'
+$patchScript = Join-Path $ModRoot 'native\tools\patch_u5.py'
+$needExeRebuild = $ForceRebuild -or
+                  (-not (Test-Path -LiteralPath $ManifestPath)) -or
+                  (-not (Test-Path -LiteralPath $ModExePath))
+if (-not $needExeRebuild -and (Test-Path -LiteralPath $patchScript)) {
+    $patchMtime = (Get-Item -LiteralPath $patchScript).LastWriteTimeUtc
+    $manifestMtime = (Get-Item -LiteralPath $ManifestPath).LastWriteTimeUtc
+    if ($patchMtime -gt $manifestMtime) {
+        $needExeRebuild = $true
+    }
+}
+if ($needExeRebuild) {
     if (-not (Test-Path -LiteralPath $patchScript)) {
         throw "Falta el exe parcheado en '$ExeCacheDir' y no se encontro '$patchScript'."
     }
@@ -364,6 +386,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $BinDir 'generate
 if ($LASTEXITCODE -ne 0) { throw "generate_mods_menu.ps1 fallo con codigo $LASTEXITCODE" }
 powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $BinDir 'apply_intro_skip.ps1') -ModsDir $ModsDir
 if ($LASTEXITCODE -ne 0) { throw "apply_intro_skip.ps1 fallo con codigo $LASTEXITCODE" }
+
+# 3a) Generate local Purga electric-blue skull glow texture into AppData (never inside repo)
+$purgaArtScript = Join-Path $BinDir 'generate_purga_art.py'
+if (Test-Path -LiteralPath $purgaArtScript) {
+    $purgaArgs = @($purgaArtScript, '--game-dir', $GameDir, '--tools-dir', $ToolsDir, '--out-dir', $PurgaArtModDir)
+    if ($ForceRebuild) { $purgaArgs += '--force' }
+    & python @purgaArgs
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[hellwalker] ADVERTENCIA: generate_purga_art.py fallo con codigo $LASTEXITCODE"
+    }
+}
 
 # 3b) Pre-launch validation of persisted user preferences vs disk state
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
@@ -422,6 +455,7 @@ $cacheKey = Compute-ModsCacheKey $actualVanillaSha $metaSha $pkgSha
 
 $cacheKeyFile = Join-Path $AtlanCacheDir 'cache_key.txt'
 $cacheModRes  = Join-Path $AtlanCacheDir 'common_mod.resources'
+$cacheModSdb  = Join-Path $AtlanCacheDir 'common_mod.streamdb'
 $cacheMeta    = Join-Path $AtlanCacheDir 'meta.resources'
 $cachePkg     = Join-Path $AtlanCacheDir 'packagemapspec.json'
 
@@ -449,6 +483,7 @@ $stateObj = @{
 try {
     $modArchivesDir = Join-Path $GameDir 'base\modarchives'
     $destModRes     = Join-Path $modArchivesDir 'common_mod.resources'
+    $destModSdb     = Join-Path $modArchivesDir 'common_mod.streamdb'
     $cachePatcher   = Join-Path $AtlanCacheDir 'AtlanPatcher.txt'
     $gamePatcher    = Join-Path $GameDir 'AtlanPatcher.txt'
 
@@ -456,6 +491,9 @@ try {
         Write-Host "[hellwalker] Atlan cache HIT ($($cacheKey.Substring(0,12))...); omitiendo recompilacion."
         New-Item -ItemType Directory -Path $modArchivesDir -Force | Out-Null
         Copy-Item -LiteralPath $cacheModRes -Destination $destModRes -Force
+        if (Test-Path -LiteralPath $cacheModSdb) {
+            Copy-Item -LiteralPath $cacheModSdb -Destination $destModSdb -Force
+        }
         Copy-Item -LiteralPath $cacheMeta   -Destination $gameMeta   -Force
         Copy-Item -LiteralPath $cachePkg    -Destination $gamePkg    -Force
     } else {
@@ -465,7 +503,14 @@ try {
         New-Item -ItemType Directory -Path $AtlanStagingDir -Force | Out-Null
         $stagedNames = @()
         try {
+            $stageList = New-Object System.Collections.Generic.List[System.IO.DirectoryInfo]
             foreach ($activeDir in (Get-ActiveModDirectories)) {
+                [void]$stageList.Add($activeDir)
+            }
+            if (Test-Path -LiteralPath (Join-Path $PurgaArtModDir 'darkagesmod.txt')) {
+                [void]$stageList.Add((Get-Item -LiteralPath $PurgaArtModDir))
+            }
+            foreach ($activeDir in $stageList) {
                 $stageLink = Join-Path $AtlanStagingDir $activeDir.Name
                 cmd /c mklink /J "$stageLink" "$($activeDir.FullName)" | Out-Null
                 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $stageLink)) {
@@ -537,6 +582,11 @@ try {
                 throw "AtlanModLoader no genero '$destModRes'."
             }
             Copy-Item -LiteralPath $destModRes -Destination $cacheModRes -Force
+            if (Test-Path -LiteralPath $destModSdb) {
+                Copy-Item -LiteralPath $destModSdb -Destination $cacheModSdb -Force
+            } elseif (Test-Path -LiteralPath $cacheModSdb) {
+                Remove-Item -LiteralPath $cacheModSdb -Force -ErrorAction SilentlyContinue
+            }
             Copy-Item -LiteralPath $gameMeta   -Destination $cacheMeta   -Force
             Copy-Item -LiteralPath $gamePkg    -Destination $cachePkg    -Force
             [System.IO.File]::WriteAllText($cacheKeyFile, $cacheKey, [System.Text.UTF8Encoding]::new($false))

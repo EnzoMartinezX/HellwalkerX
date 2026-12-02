@@ -1,0 +1,66 @@
+{
+	edit = {
+		localizations = {
+			"arabic" = {
+				num = 1;
+				item[0] = <%مستويات الصعوبة%>;
+			}
+			"english" = {
+				num = 1;
+				item[0] = <%Difficulties%>;
+			}
+			"french" = {
+				num = 1;
+				item[0] = <%Difficultés%>;
+			}
+			"german" = {
+				num = 1;
+				item[0] = <%Schwierigkeitsgrade%>;
+			}
+			"italian" = {
+				num = 1;
+				item[0] = <%Difficoltà%>;
+			}
+			"japanese" = {
+				num = 1;
+				item[0] = <%難易度一覧%>;
+			}
+			"korean" = {
+				num = 1;
+				item[0] = <%난이도 목록%>;
+			}
+			"latin_spanish" = {
+				num = 1;
+				item[0] = <%Dificultades%>;
+			}
+			"polish" = {
+				num = 1;
+				item[0] = <%Poziomy trudności%>;
+			}
+			"portuguese" = {
+				num = 1;
+				item[0] = <%Dificuldades%>;
+			}
+			"russian" = {
+				num = 1;
+				item[0] = <%Сложности%>;
+			}
+			"simplified_chinese" = {
+				num = 1;
+				item[0] = <%难度列表%>;
+			}
+			"spanish" = {
+				num = 1;
+				item[0] = <%Dificultades%>;
+			}
+			"traditional_chinese" = {
+				num = 1;
+				item[0] = <%難度列表%>;
+			}
+			"turkish" = {
+				num = 1;
+				item[0] = <%Zorluklar%>;
+			}
+		}
+	}
+}

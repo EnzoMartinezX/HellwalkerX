@@ -1,0 +1,66 @@
+{
+	edit = {
+		localizations = {
+			"arabic" = {
+				num = 1;
+				item[0] = <%وضع التطهير%>;
+			}
+			"english" = {
+				num = 1;
+				item[0] = <%Purge Mode%>;
+			}
+			"french" = {
+				num = 1;
+				item[0] = <%Mode Purge%>;
+			}
+			"german" = {
+				num = 1;
+				item[0] = <%Läuterung-Modus%>;
+			}
+			"italian" = {
+				num = 1;
+				item[0] = <%Modalità Purga%>;
+			}
+			"japanese" = {
+				num = 1;
+				item[0] = <%パージモード%>;
+			}
+			"korean" = {
+				num = 1;
+				item[0] = <%숙청 모드%>;
+			}
+			"latin_spanish" = {
+				num = 1;
+				item[0] = <%Modo Purga%>;
+			}
+			"polish" = {
+				num = 1;
+				item[0] = <%Tryb Czystki%>;
+			}
+			"portuguese" = {
+				num = 1;
+				item[0] = <%Modo Purga%>;
+			}
+			"russian" = {
+				num = 1;
+				item[0] = <%Режим Чистки%>;
+			}
+			"simplified_chinese" = {
+				num = 1;
+				item[0] = <%净化模式%>;
+			}
+			"spanish" = {
+				num = 1;
+				item[0] = <%Modo Purga%>;
+			}
+			"traditional_chinese" = {
+				num = 1;
+				item[0] = <%淨化模式%>;
+			}
+			"turkish" = {
+				num = 1;
+				item[0] = <%Arınma Modu%>;
+			}
+		}
+	}
+}

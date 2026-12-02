@@ -1,0 +1,7 @@
+{
+	inherit = "base/screen";
+	edit = {
+		uiCanvas = "ui/shapes/campaign_select_screen";
+		rootWidget = "screens/mainmenu_campaign_saveslots_extra/mainmenu_campaign_saveslots_extra";
+	}
+}

@@ -1,0 +1,23 @@
+{
+	inherit = "ui/elements/button_common";
+	edit = {
+		eventCommands = {
+			"UI_EVENT_MENU_ACTION_2" = {
+				command = {
+					className = "idUICommand_GoToScreen";
+					object = {
+						screen = "campaign_difficulty_purga";
+						transitionType = "MENU_TRANSITION_LATERAL";
+					}
+				}
+			}
+		}
+		eventDescriptors = {
+			"UI_EVENT_MENU_ACTION_2" = {
+				event = "UI_EVENT_MENU_ACTION_2";
+				displayName = "ui/common/difficulty_purga_tab";
+				priority = 299;
+			}
+		}
+	}
+}

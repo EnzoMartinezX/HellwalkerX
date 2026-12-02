@@ -1,0 +1,33 @@
+{
+	inherit = "screens/mainmenu_campaign_saveslots/mainmenu_campaign_saveslots";
+	edit = {
+		model = {
+			object = {
+				saveSlots = {
+					num = 3;
+					item[0] = "AUTOSAVE0";
+					item[1] = "AUTOSAVE10";
+					item[2] = "AUTOSAVE11";
+				}
+			}
+		}
+		eventCommands = {
+			"UI_EVENT_MENU_ACTION_2" = {
+				command = {
+					className = "idUICommand_GoToScreen";
+					object = {
+						screen = "campaign_saveslots";
+						transitionType = "MENU_TRANSITION_LATERAL";
+					}
+				}
+			}
+		}
+		eventDescriptors = {
+			"UI_EVENT_MENU_ACTION_2" = {
+				event = "UI_EVENT_MENU_ACTION_2";
+				displayName = "ui/mainmenu/campaign_main_slots_tab";
+				priority = 299;
+			}
+		}
+	}
+}

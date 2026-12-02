@@ -1,0 +1,81 @@
+{
+	inherit = "ui/base/menu_screen";
+	edit = {
+		eventCommands = {
+			"UI_EVENT_MENU_ACTION_2" = {
+				command = {
+					className = "idUICommand_GoToScreen";
+					object = {
+						screen = "campaign_difficulty_presets";
+						transitionType = "MENU_TRANSITION_LATERAL";
+					}
+				}
+			}
+		}
+		eventDescriptors = {
+			"UI_EVENT_MENU_ACTION_2" = {
+				event = "UI_EVENT_MENU_ACTION_2";
+				displayName = "ui/common/difficulty_standard_tab";
+				priority = 299;
+			}
+			"UI_EVENT_MENU_ACTION_4" = {
+				event = "UI_EVENT_MENU_ACTION_4";
+				displayName = "education/key_legend/slayer/magnify";
+			}
+		}
+		childWidgets = {
+			num = 1;
+			item[0] = {
+				name = "layout";
+				type = "ui/prefabs/layout";
+				path = "layout";
+				modelOverride = {
+					className = "idUIWidgetModel_Layout";
+					object = {
+						focusIndex = 0;
+						navItems = {
+							num = 1;
+							item[0] = {
+								navItem = {
+									widget = "ui/screens/mainmenu_campaign_difficulty/button_difficulty_purga";
+									model = {
+										className = "idUIWidgetModel_Button";
+										object = {
+											label = "ui/common/difficulty_purga";
+											pressCommand = {
+												command = {
+													className = "idUICommand_CampaignSetDifficulty";
+													object = {
+														onSuccess = {
+															command = {
+																className = "idUICommand_DialogOpen";
+																object = {
+																	dialog = "system/difficulty_assist_off";
+																}
+															}
+														}
+														difficulty = "DIFFICULTY_NIGHTMARE_PLUS";
+													}
+												}
+											}
+										}
+									}
+								}
+								contentWidget = "ui/screens/mainmenu_campaign_difficulty/preset_content";
+								contentModel = {
+									className = "idUIWidgetModel_CampaignDifficultyContent";
+									object = {
+										description = "ui/common/difficulty_purga_desc";
+										parryWindowCurrentVal = 3;
+										heroImage = "textures/ui/menus/difficulty_purga_base.png";
+										glowImage = "textures/ui/menus/difficulty_purga_eyes.png";
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}

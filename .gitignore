@@ -24,6 +24,8 @@ release/
 
 # Game archives, patched images & runtime caches (never commit copyrighted game files)
 *.resources
+*.streamdb
+*.atim
 *.u5.mod
 *.bak
 *.backup
@@ -40,6 +42,7 @@ SurvivalShieldMod/atlan-cache/
 SurvivalShieldMod/atlan-staging/
 SurvivalShieldMod/session-backup/
 SurvivalShieldMod/tools/
+purga-art/
 exe-cache/
 atlan-cache/
 atlan-staging/

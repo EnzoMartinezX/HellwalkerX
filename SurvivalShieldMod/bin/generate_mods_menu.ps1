@@ -53,6 +53,10 @@ $legacyMainMenuDir = Join-Path $hellwalker 'decls\uiwidget\ui\screens\main_menu'
 if ((Test-Path -LiteralPath $legacyMainMenuDir) -and @(Get-ChildItem -LiteralPath $legacyMainMenuDir -Force).Count -eq 0) {
     Remove-Item -LiteralPath $legacyMainMenuDir -Force -ErrorAction SilentlyContinue
 }
+$legacyDiffPresets = Join-Path $hellwalker 'decls\uiwidget\ui\screens\mainmenu_campaign_difficulty\mainmenu_campaign_difficulty_presets.decl'
+if (Test-Path -LiteralPath $legacyDiffPresets) {
+    Remove-Item -LiteralPath $legacyDiffPresets -Force -ErrorAction SilentlyContinue
+}
 
 # --- menuId: REGLA COMPARTIDA con native/src/ModsMenu.cpp (MenuIdForFolder).
 # Se recorta .off/.disabled (X y X.off son el mismo mod y comparten fila). ---

@@ -17,7 +17,7 @@ namespace {
 
 // Update 5 (2026-11-12) Atlan-patched + Hellwalker unified disk thunks
 // (native/tools/patch_u5.py). Strict fail-closed guard: reject any other EXE.
-constexpr wchar_t kSupportedU5ModSha256[] = L"7C9FB696E62B66BBB21FDAA6AC04E8C6511FDCAED552B789FED11EDFBFB7D2DB";
+constexpr wchar_t kSupportedU5ModSha256[] = L"16F67D5C9387A0FC208177F638DCEFE2024D93528005EAA20E4C9A2745A9CD50";
 
 struct AlgorithmHandle {
     BCRYPT_ALG_HANDLE value = nullptr;
