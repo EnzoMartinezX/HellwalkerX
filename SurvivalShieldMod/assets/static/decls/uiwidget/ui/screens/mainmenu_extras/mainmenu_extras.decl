@@ -20,7 +20,7 @@
 					className = "idUIWidgetModel_Layout";
 					object = {
 						navItems = {
-							num = 12;
+							num = 13;
 							item[0] = {
 								navItem = {
 									widget = "ui/elements/button_common";
@@ -438,6 +438,25 @@
 													className = "idUICommand_GoToScreen";
 													object = {
 														screen = "hellwalker_mods";
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+							item[12] = {
+								navItem = {
+									widget = "ui/elements/button_common";
+									model = {
+										className = "idUIWidgetModel_Button";
+										object = {
+											label = "ui/mainmenu/rocola_title";
+											pressCommand = {
+												command = {
+													className = "idUICommand_CampaignSetDifficulty";
+													object = {
+														difficulty = "DIFFICULTY_NONE";
 													}
 												}
 											}

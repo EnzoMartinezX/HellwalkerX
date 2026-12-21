@@ -1,5 +1,8 @@
 #include "HudOverlay.hpp"
 #include "HudShared.hpp"
+#ifndef SURVIVALSHIELD_HUD_PREVIEW
+#include "RocolaUi.hpp"
+#endif
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -124,6 +127,11 @@ struct OverlayState {
     ULONGLONG lastKillMs = 0;
     bool killFlashActive = false;
     bool hiddenCleared = false; // last painted frame was the transparent clear
+#ifndef SURVIVALSHIELD_HUD_PREVIEW
+    RocolaHost* rocolaHost = nullptr;
+    bool f9HotkeyRegistered = false;
+    bool prevF9Down = false;
+#endif
 };
 
 OverlayState* g_state = nullptr;
@@ -711,8 +719,35 @@ void Render(HWND hwnd) {
     DeleteObject(hbm);
 }
 
+#ifndef SURVIVALSHIELD_HUD_PREVIEW
+bool IsGameOrRocolaForeground(HANDLE gameProcess, const RocolaHost* rocolaHost) noexcept {
+    const HWND fg = GetForegroundWindow();
+    if (fg == nullptr) {
+        return false;
+    }
+    if (rocolaHost != nullptr && rocolaHost->Hwnd() != nullptr && fg == rocolaHost->Hwnd()) {
+        return !IsIconic(fg);
+    }
+    if (gameProcess == nullptr) {
+        return false;
+    }
+    DWORD fgPid = 0;
+    GetWindowThreadProcessId(fg, &fgPid);
+    return fgPid != 0 && fgPid == GetProcessId(gameProcess);
+}
+#endif
+
 LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
+#ifndef SURVIVALSHIELD_HUD_PREVIEW
+        case WM_HOTKEY:
+            if (wParam == 1 && g_state != nullptr && g_state->rocolaHost != nullptr &&
+                IsGameOrRocolaForeground(g_state->gameProcess, g_state->rocolaHost)) {
+                g_state->rocolaHost->Toggle();
+                return 0;
+            }
+            break;
+#endif
         case WM_TIMER: {
             OverlayState& state = *g_state;
             if (state.gameProcess != nullptr &&
@@ -725,6 +760,25 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                 state.iniLastChecked = now;
                 state.config = LoadIni(state.iniPath);
             }
+#ifndef SURVIVALSHIELD_HUD_PREVIEW
+            const bool fgAllowed = IsGameOrRocolaForeground(state.gameProcess, state.rocolaHost);
+            if (fgAllowed && !state.f9HotkeyRegistered) {
+                state.f9HotkeyRegistered = (RegisterHotKey(hwnd, 1, 0, VK_F9) != FALSE);
+            } else if (!fgAllowed && state.f9HotkeyRegistered) {
+                UnregisterHotKey(hwnd, 1);
+                state.f9HotkeyRegistered = false;
+            }
+            if (!state.f9HotkeyRegistered) {
+                const bool down = fgAllowed && ((GetAsyncKeyState(VK_F9) & 0x8000) != 0);
+                if (down && !state.prevF9Down && state.rocolaHost != nullptr) {
+                    state.rocolaHost->Toggle();
+                }
+                state.prevF9Down = down;
+            }
+            if (state.rocolaHost != nullptr) {
+                state.rocolaHost->Tick();
+            }
+#endif
             Render(hwnd);
             return 0;
         }
@@ -734,6 +788,7 @@ LRESULT CALLBACK OverlayWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         default:
             return DefWindowProcW(hwnd, msg, wParam, lParam);
     }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
 } // namespace
@@ -965,6 +1020,11 @@ int RunHudOverlay(HANDLE gameProcess) {
             }
 
             g_state = &state;
+#ifndef SURVIVALSHIELD_HUD_PREVIEW
+            RocolaHost rocolaHost;
+            rocolaHost.Initialize(std::filesystem::path(selfPath).parent_path(), gameProcess);
+            state.rocolaHost = &rocolaHost;
+#endif
             HWND hwnd = CreateWindowExW(
                 WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW |
                     WS_EX_NOACTIVATE,
@@ -975,6 +1035,11 @@ int RunHudOverlay(HANDLE gameProcess) {
             } else {
                 state.lastRect = rect;
                 state.haveLastRect = true;
+#ifndef SURVIVALSHIELD_HUD_PREVIEW
+                if (IsGameOrRocolaForeground(state.gameProcess, state.rocolaHost)) {
+                    state.f9HotkeyRegistered = (RegisterHotKey(hwnd, 1, 0, VK_F9) != FALSE);
+                }
+#endif
                 ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                 SetTimer(hwnd, kRepaintTimerId, kRepaintMs, nullptr);
 
@@ -983,7 +1048,16 @@ int RunHudOverlay(HANDLE gameProcess) {
                     TranslateMessage(&msg);
                     DispatchMessageW(&msg);
                 }
+#ifndef SURVIVALSHIELD_HUD_PREVIEW
+                if (state.f9HotkeyRegistered) {
+                    UnregisterHotKey(hwnd, 1);
+                }
+#endif
             }
+#ifndef SURVIVALSHIELD_HUD_PREVIEW
+            rocolaHost.Shutdown();
+            state.rocolaHost = nullptr;
+#endif
             g_state = nullptr;
         }
 

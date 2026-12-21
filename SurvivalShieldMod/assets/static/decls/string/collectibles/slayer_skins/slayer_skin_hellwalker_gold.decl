@@ -1,0 +1,66 @@
+{
+	edit = {
+		localizations = {
+			"arabic" = {
+				num = 1;
+				item[0] = <%Hellwalker Dorado%>;
+			}
+			"english" = {
+				num = 1;
+				item[0] = <%Golden Hellwalker%>;
+			}
+			"french" = {
+				num = 1;
+				item[0] = <%Hellwalker Doré%>;
+			}
+			"german" = {
+				num = 1;
+				item[0] = <%Goldener Hellwalker%>;
+			}
+			"italian" = {
+				num = 1;
+				item[0] = <%Hellwalker Dorato%>;
+			}
+			"japanese" = {
+				num = 1;
+				item[0] = <%Hellwalker Dorado%>;
+			}
+			"korean" = {
+				num = 1;
+				item[0] = <%Hellwalker Dorado%>;
+			}
+			"latin_spanish" = {
+				num = 1;
+				item[0] = <%Hellwalker Dorado%>;
+			}
+			"polish" = {
+				num = 1;
+				item[0] = <%Złoty Hellwalker%>;
+			}
+			"portuguese" = {
+				num = 1;
+				item[0] = <%Hellwalker Dourado%>;
+			}
+			"russian" = {
+				num = 1;
+				item[0] = <%Золотой Hellwalker%>;
+			}
+			"simplified_chinese" = {
+				num = 1;
+				item[0] = <%Hellwalker Dorado%>;
+			}
+			"spanish" = {
+				num = 1;
+				item[0] = <%Hellwalker Dorado%>;
+			}
+			"traditional_chinese" = {
+				num = 1;
+				item[0] = <%Hellwalker Dorado%>;
+			}
+			"turkish" = {
+				num = 1;
+				item[0] = <%Altın Hellwalker%>;
+			}
+		}
+	}
+}

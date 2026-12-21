@@ -21,6 +21,7 @@ add_library(SurvivalShieldCore STATIC
     src/DeclReader.cpp
     src/ModsMenu.cpp
     src/PurgaMode.cpp
+    src/MusicController.cpp
 )
 target_include_directories(SurvivalShieldCore PUBLIC include)
 target_compile_definitions(SurvivalShieldCore PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0602)
@@ -141,8 +142,10 @@ set_target_properties(SurvivalShieldProxy PROPERTIES PREFIX "" OUTPUT_NAME "vers
 add_executable(SurvivalShieldLoader
     src/SurvivalShieldLoader.cpp
     src/HudOverlay.cpp
+    src/RocolaUi.cpp
+    src/CustomAudioPlayer.cpp
 )
-target_link_libraries(SurvivalShieldLoader PRIVATE Gdiplus)
+target_link_libraries(SurvivalShieldLoader PRIVATE SurvivalShieldCore Gdiplus mfplat mfreadwrite mfuuid ole32 avrt shell32)
 target_include_directories(SurvivalShieldLoader PRIVATE include)
 target_compile_definitions(SurvivalShieldLoader PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0602)
 set_target_properties(SurvivalShieldLoader PROPERTIES OUTPUT_NAME "SurvivalShieldLoader")

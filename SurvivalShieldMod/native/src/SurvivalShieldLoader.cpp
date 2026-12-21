@@ -8,6 +8,7 @@
 #include <TlHelp32.h>
 
 #include "HudOverlay.hpp"
+#include "RocolaUi.hpp"
 
 #include <cstdarg>
 #include <cstdio>
@@ -44,9 +45,15 @@ constexpr wchar_t kGameProcessName[] = L"DOOMTheDarkAges.exe";
 constexpr wchar_t kModuleName[] = L"SurvivalShield.dll";
 constexpr DWORD kPollIntervalMs = 200;
 constexpr DWORD kWaitTimeoutMs = 10U * 60U * 1000U;
-// Anti-tamper cleanup runs ~8 s after launch; wait well past it.
-constexpr DWORD kStartupGraceMs = 60U * 1000U;
-constexpr DWORD kRelaunchPollWindowMs = 25U * 1000U;
+// Anti-tamper cleanup runs ~8 s after launch; wait 15 s (past cleanup,
+// while injecting early enough before the player loads their save).
+constexpr DWORD kStartupGraceMs = 15U * 1000U;
+// Steam's SteamAPI_RestartAppIfNecessary handoff can take well over 25 s when
+// Steam syncs Cloud saves, compiles Vulkan shaders, shows the custom-arguments
+// confirmation dialog, or Defender scans a freshly-built EXE. Wait up to 5 min
+// so hellwalker_session.ps1 never rolls back to vanilla before Steam finishes.
+constexpr DWORD kRelaunchPollWindowMs = 300U * 1000U;
+constexpr DWORD kRelaunchProgressLogMs = 15U * 1000U;
 constexpr DWORD kWatchdogIntervalMs = 5U * 1000U;
 constexpr int kMaxReinjects = 6;
 
@@ -259,17 +266,26 @@ bool WaitForStartupGrace(UniqueHandle& process, DWORD& pid) {
     constexpr DWORD kStepMs = 1000;
     while (elapsed < kStartupGraceMs) {
         if (WaitForSingleObject(process.get(), 0) == WAIT_OBJECT_0) {
-            LogLoader(L"Game PID %lu exited during grace wait; polling %lu s for Steam relaunch...",
+            LogLoader(L"Game PID %lu exited during grace wait; polling up to %lu s for Steam relaunch (if Steam asks to confirm launch parameters, click Continue)...",
                       static_cast<unsigned long>(pid),
                       static_cast<unsigned long>(kRelaunchPollWindowMs / 1000U));
             DWORD newPid = 0;
-            const DWORD relaunchStart = GetTickCount();
-            while (GetTickCount() - relaunchStart < kRelaunchPollWindowMs) {
+            const ULONGLONG relaunchStart = GetTickCount64();
+            ULONGLONG lastProgressLog = relaunchStart;
+            while (GetTickCount64() - relaunchStart < kRelaunchPollWindowMs) {
                 Sleep(500);
                 const DWORD candidate = FindGameProcessId();
                 if (candidate != 0 && candidate != pid) {
                     newPid = candidate;
                     break;
+                }
+                const ULONGLONG now = GetTickCount64();
+                if (now - lastProgressLog >= kRelaunchProgressLogMs) {
+                    lastProgressLog = now;
+                    LogLoader(L"Still waiting for Steam to relaunch %s (%llu s / %lu s)...",
+                              kGameProcessName,
+                              static_cast<unsigned long long>((now - relaunchStart) / 1000ULL),
+                              static_cast<unsigned long>(kRelaunchPollWindowMs / 1000U));
                 }
             }
             if (newPid == 0) {
@@ -313,16 +329,40 @@ std::filesystem::path DefaultDllPath() {
 
 int wmain(int argc, wchar_t** argv) {
     std::filesystem::path dllPath;
+    std::filesystem::path previewOutDir;
     bool runOverlay = true;
     bool overlayOnly = false;
+    bool rocolaStandalone = false;
+    bool rocolaPreview = false;
     for (int i = 1; i < argc; ++i) {
         if (lstrcmpiW(argv[i], L"--no-hud") == 0) {
             runOverlay = false;
         } else if (lstrcmpiW(argv[i], L"--hud-only") == 0) {
             overlayOnly = true;
+        } else if (lstrcmpiW(argv[i], L"--rocola") == 0) {
+            rocolaStandalone = true;
+        } else if (lstrcmpiW(argv[i], L"--rocola-preview") == 0) {
+            rocolaPreview = true;
+            if (i + 1 < argc) {
+                previewOutDir = std::filesystem::path(argv[++i]);
+            }
         } else {
             dllPath = std::filesystem::absolute(std::filesystem::path(argv[i]));
         }
+    }
+    if (rocolaPreview) {
+        wchar_t selfPath[MAX_PATH]{};
+        GetModuleFileNameW(nullptr, selfPath, MAX_PATH);
+        const auto binDir = std::filesystem::path(selfPath).parent_path();
+        if (previewOutDir.empty()) {
+            previewOutDir = binDir / L"rocola_preview";
+        }
+        return survival_shield::RenderRocolaPreviewPngs(previewOutDir, binDir / L"fonts");
+    }
+    if (rocolaStandalone) {
+        wchar_t selfPath[MAX_PATH]{};
+        GetModuleFileNameW(nullptr, selfPath, MAX_PATH);
+        return survival_shield::RunRocolaStandalone(std::filesystem::path(selfPath).parent_path());
     }
     if (overlayOnly) {
         wprintf(L"Hellwalker HUD overlay (standalone). Close this console to stop it.\n");

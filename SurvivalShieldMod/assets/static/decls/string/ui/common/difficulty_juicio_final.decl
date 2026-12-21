@@ -1,0 +1,66 @@
+{
+	edit = {
+		localizations = {
+			"arabic" = {
+				num = 1;
+				item[0] = <%الحكم الأخير%>;
+			}
+			"english" = {
+				num = 1;
+				item[0] = <%Final Judgment%>;
+			}
+			"french" = {
+				num = 1;
+				item[0] = <%Jugement dernier%>;
+			}
+			"german" = {
+				num = 1;
+				item[0] = <%Jüngstes Gericht%>;
+			}
+			"italian" = {
+				num = 1;
+				item[0] = <%Giudizio Finale%>;
+			}
+			"japanese" = {
+				num = 1;
+				item[0] = <%最後の審判%>;
+			}
+			"korean" = {
+				num = 1;
+				item[0] = <%최후의 심판%>;
+			}
+			"latin_spanish" = {
+				num = 1;
+				item[0] = <%Juicio Final%>;
+			}
+			"polish" = {
+				num = 1;
+				item[0] = <%Sąd Ostateczny%>;
+			}
+			"portuguese" = {
+				num = 1;
+				item[0] = <%Juízo Final%>;
+			}
+			"russian" = {
+				num = 1;
+				item[0] = <%Страшный суд%>;
+			}
+			"simplified_chinese" = {
+				num = 1;
+				item[0] = <%末日审判%>;
+			}
+			"spanish" = {
+				num = 1;
+				item[0] = <%Juicio Final%>;
+			}
+			"traditional_chinese" = {
+				num = 1;
+				item[0] = <%末日審判%>;
+			}
+			"turkish" = {
+				num = 1;
+				item[0] = <%Son Yargı%>;
+			}
+		}
+	}
+}

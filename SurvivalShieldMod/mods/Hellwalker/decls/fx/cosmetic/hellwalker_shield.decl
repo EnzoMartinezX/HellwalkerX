@@ -1,0 +1,167 @@
+{
+	edit = {
+		editEvents = {
+			num = 5;
+			item[0] = {
+				name = "shield_rim_top";
+				group = "hellwalker_shield_fire";
+				enabled = true;
+				type = "FX_PARTICLE";
+				duration = 7000;
+				looping = true;
+				size = 0.34;
+				multiTagUseType = "FX_MULTI_TAG_USE_ALL";
+				tagNames = {
+					num = 1;
+					item[0] = "rune";
+				}
+				startCondition = {
+					num = 1;
+					item[0] = "FX_NONE";
+				}
+				stopCondition = {
+					num = 1;
+					item[0] = "FX_NONE";
+				}
+				originType = "FX_ORG_TRACK_POS";
+				offset = {
+					x = -0.011;
+					y = 0.303;
+					z = -0.095;
+				}
+				rotationType = "FX_ROT_TRACK_AXIS";
+				particleParms = {
+					declPrt = "character/generic/hellwalker_blue_fire_skin_small";
+				}
+			}
+			item[1] = {
+				name = "shield_rim_right";
+				group = "hellwalker_shield_fire";
+				enabled = true;
+				type = "FX_PARTICLE";
+				duration = 7000;
+				looping = true;
+				size = 0.34;
+				multiTagUseType = "FX_MULTI_TAG_USE_ALL";
+				tagNames = {
+					num = 1;
+					item[0] = "rune";
+				}
+				startCondition = {
+					num = 1;
+					item[0] = "FX_NONE";
+				}
+				stopCondition = {
+					num = 1;
+					item[0] = "FX_NONE";
+				}
+				originType = "FX_ORG_TRACK_POS";
+				offset = {
+					x = -0.316;
+					y = -0.002;
+					z = -0.095;
+				}
+				rotationType = "FX_ROT_TRACK_AXIS";
+				particleParms = {
+					declPrt = "character/generic/hellwalker_blue_fire_skin_small";
+				}
+			}
+			item[2] = {
+				name = "shield_rim_bottom";
+				group = "hellwalker_shield_fire";
+				enabled = true;
+				type = "FX_PARTICLE";
+				duration = 7000;
+				looping = true;
+				size = 0.34;
+				multiTagUseType = "FX_MULTI_TAG_USE_ALL";
+				tagNames = {
+					num = 1;
+					item[0] = "rune";
+				}
+				startCondition = {
+					num = 1;
+					item[0] = "FX_NONE";
+				}
+				stopCondition = {
+					num = 1;
+					item[0] = "FX_NONE";
+				}
+				originType = "FX_ORG_TRACK_POS";
+				offset = {
+					x = -0.011;
+					y = -0.307;
+					z = -0.095;
+				}
+				rotationType = "FX_ROT_TRACK_AXIS";
+				particleParms = {
+					declPrt = "character/generic/hellwalker_blue_fire_skin_small";
+				}
+			}
+			item[3] = {
+				name = "shield_rim_left";
+				group = "hellwalker_shield_fire";
+				enabled = true;
+				type = "FX_PARTICLE";
+				duration = 7000;
+				looping = true;
+				size = 0.34;
+				multiTagUseType = "FX_MULTI_TAG_USE_ALL";
+				tagNames = {
+					num = 1;
+					item[0] = "rune";
+				}
+				startCondition = {
+					num = 1;
+					item[0] = "FX_NONE";
+				}
+				stopCondition = {
+					num = 1;
+					item[0] = "FX_NONE";
+				}
+				originType = "FX_ORG_TRACK_POS";
+				offset = {
+					x = 0.294;
+					y = -0.002;
+					z = -0.095;
+				}
+				rotationType = "FX_ROT_TRACK_AXIS";
+				particleParms = {
+					declPrt = "character/generic/hellwalker_blue_fire_skin_small";
+				}
+			}
+			item[4] = {
+				name = "shield_rune_arcs";
+				group = "hellwalker_shield_fire";
+				enabled = true;
+				type = "FX_PARTICLE";
+				duration = 7000;
+				looping = true;
+				size = 0.24;
+				multiTagUseType = "FX_MULTI_TAG_USE_ALL";
+				tagNames = {
+					num = 1;
+					item[0] = "rune";
+				}
+				startCondition = {
+					num = 1;
+					item[0] = "FX_NONE";
+				}
+				stopCondition = {
+					num = 1;
+					item[0] = "FX_NONE";
+				}
+				originType = "FX_ORG_TRACK_POS";
+				offset = {
+					x = 0;
+					y = 0;
+					z = 0.015;
+				}
+				rotationType = "FX_ROT_TRACK_AXIS";
+				particleParms = {
+					declPrt = "character/generic/hellwalker_blue_arcs_s";
+				}
+			}
+		}
+	}
+}

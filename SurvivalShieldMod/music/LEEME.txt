@@ -1,0 +1,22 @@
+=== ROCOLA HELLWALKER — TU MÚSICA PERSONALIZADA ===
+
+Copiá acá tus archivos de audio favoritos para escucharlos en el mod:
+  Formatos compatibles: .mp3, .wav, .flac, .m4a, .aac, .wma
+
+Cómo configurarlos:
+  1. Abrí la Rocola desde:
+       - El menú del juego: Extras -> Rocola
+       - En cualquier momento durante el juego: presioná la tecla F9
+       - O antes de abrir el juego ejecutando: RocolaHellwalker.bat
+  2. En la pestaña "Tu Música (Tiempos y Loop)" vas a ver todas las canciones
+     de esta carpeta y vas a poder elegir:
+       - Si suenan cuando llegás al 100% de carga Hellwalker y/o en Combate.
+       - Punto de Inicio (MM:SS, ej. 01:36): desde qué segundo arranca el tema.
+       - Fin del Loop (MM:SS): en qué segundo corta y vuelve al principio.
+         * Si configuraste un Punto de Inicio, el loop vuelve justo a ese punto.
+         * Si NO configuraste Punto de Inicio (está en 00:00), el loop vuelve
+           automáticamente al segundo 00:01 de la canción.
+  3. También podés combinar o elegir canciones de la banda sonora oficial
+     (y si tenés comprado e instalado el DLC1 Revelations, el verificador nativo
+     del juego habilita automáticamente esos temas; caso contrario quedan ocultos).
+     El mod NO incluye ni redistribuye archivos de audio originales del juego.

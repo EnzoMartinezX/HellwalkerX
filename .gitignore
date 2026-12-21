@@ -64,6 +64,16 @@ modloader_log.txt
 packager_log.txt
 *.tmp
 
+# User custom music tracks (never commit personal audio files)
+*.mp3
+*.wav
+*.ogg
+*.flac
+*.m4a
+*.aac
+*.wma
+*.opus
+
 # IDE / OS / Python cache
 __pycache__/
 *.pyc

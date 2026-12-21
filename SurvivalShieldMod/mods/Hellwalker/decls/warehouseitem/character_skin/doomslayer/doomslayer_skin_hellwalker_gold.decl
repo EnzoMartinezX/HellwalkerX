@@ -1,0 +1,7 @@
+{
+	inherit = "character_skin/doomslayer/doomslayer_skin_default";
+	edit = {
+		qualityTier = "QUALITY_TIER_1";
+		gameItem = "character_skin/doomslayer/doomslayer_skin_hellwalker_gold";
+	}
+}

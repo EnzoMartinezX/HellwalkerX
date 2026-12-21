@@ -5,6 +5,7 @@
 #include "ModLibrary.hpp"
 #include "DeclReader.hpp"
 #include "ModsMenu.hpp"
+#include "MusicController.hpp"
 #include "PurgaMode.hpp"
 
 #include <Windows.h>
@@ -985,9 +986,735 @@ void TestPurgaMode() {
               "pending non-Purga clears slot 1");
         Check(!reloaded.IsSlotPurga("SAVE_SLOT_1"), "slot 1 cleared to non-Purga");
         Check(reloaded.IsSlotPurga("SAVE_SLOT_2"), "slot 2 still Purga");
+        Check(reloaded.GetSlotTier("SAVE_SLOT_2") == PurgaTier::Purga,
+              "legacy boolean true loads as PurgaTier::Purga");
+
+        // Juicio Final tier persistence + pending binding
+        reloaded.SetPendingNewGameTier(PurgaTier::JuicioFinal);
+        Check(reloaded.HasPendingNewGamePurga(), "pending Juicio Final marks pending Purga active");
+        PurgaTier appliedTier = PurgaTier::None;
+        Check(reloaded.ConsumePendingTierIfApplicable("GAME-AUTOSAVE5", &appliedTier) &&
+                  appliedTier == PurgaTier::JuicioFinal,
+              "pending Juicio Final binds to slot");
+        Check(reloaded.IsSlotPurga("GAME-AUTOSAVE5") &&
+                  reloaded.GetSlotTier("GAME-AUTOSAVE5") == PurgaTier::JuicioFinal,
+              "Juicio Final slot acts as active Purga tier");
+    }
+
+    {
+        PurgaSlotStore reloaded2(storePath);
+        Check(reloaded2.Load(), "purga_slots.json reloads Juicio Final tier cleanly");
+        Check(reloaded2.GetSlotTier("SAVE_SLOT_2") == PurgaTier::Purga,
+              "Purga tier survives reload");
+        Check(reloaded2.GetSlotTier("GAME-AUTOSAVE5") == PurgaTier::JuicioFinal,
+              "Juicio Final tier survives reload");
+    }
+
+    // 6) PurgaRewardStore (Base Campaign completion + debugUnlockAll)
+    {
+        const auto rewardPath = (tempRoot / L"purga_rewards.json").wstring();
+        PurgaRewardStore rewards(rewardPath);
+        Check(!rewards.Load() && std::filesystem::exists(rewardPath),
+              "missing purga_rewards.json writes default locked file");
+        Check(!rewards.IsHellwalkerUnlocked() && !rewards.IsHellwalkerGoldUnlocked(),
+              "both reward skins start locked");
+
+        // DLC1 and standard difficulties must never unlock rewards
+        Check(!rewards.OnBaseCampaignCompleted(PurgaTier::None, "game/sp/m14_hell_boss/m14_hell_boss"),
+              "non-Purga campaign completion unlocks nothing");
+        Check(!rewards.OnBaseCampaignCompleted(PurgaTier::JuicioFinal, "game/dlc/m22_master_arenas/m22_master_arenas"),
+              "DLC1 campaign completion unlocks nothing");
+        Check(!rewards.IsHellwalkerUnlocked() && !rewards.IsHellwalkerGoldUnlocked(),
+              "skins stay locked after non-qualifying completions");
+
+        // Completing Base Campaign on Purga unlocks Hellwalker ONLY
+        Check(rewards.OnBaseCampaignCompleted(PurgaTier::Purga, "game/sp/m14_hell_boss/m14_hell_boss"),
+              "Base Campaign Purga completion triggers unlock");
+        Check(rewards.IsHellwalkerUnlocked() && !rewards.IsHellwalkerGoldUnlocked(),
+              "Purga unlocks Hellwalker only (not Hellwalker Dorado)");
+
+        // Completing Base Campaign on Juicio Final unlocks BOTH
+        Check(rewards.OnBaseCampaignCompleted(PurgaTier::JuicioFinal, "game/sp/m14_hell_boss/m14_hell_boss"),
+              "Base Campaign Juicio Final completion triggers gold unlock");
+        Check(rewards.IsHellwalkerUnlocked() && rewards.IsHellwalkerGoldUnlocked(),
+              "Juicio Final unlocks both Hellwalker and Hellwalker Dorado");
+
+        PurgaRewardStore reloadedRewards(rewardPath);
+        Check(reloadedRewards.Load() &&
+                  reloadedRewards.IsHellwalkerUnlocked() &&
+                  reloadedRewards.IsHellwalkerGoldUnlocked(),
+              "reward unlocks persist to purga_rewards.json");
+
+        // debugUnlockAll test override
+        const auto debugPath = (tempRoot / L"purga_rewards_debug.json").wstring();
+        {
+            std::ofstream f(debugPath);
+            f << "{\n  \"purgaCompleted\": false,\n  \"juicioFinalCompleted\": false,\n  \"debugUnlockAll\": true\n}\n";
+        }
+        PurgaRewardStore dbg(debugPath);
+        Check(dbg.Load() && dbg.IsHellwalkerUnlocked() && dbg.IsHellwalkerGoldUnlocked(),
+              "debugUnlockAll unlocks both skins immediately without campaign saves");
     }
 
     std::filesystem::remove_all(tempRoot, error);
+}
+
+void TestPurgaTwinLeaders() {
+    using namespace survival_shield;
+
+    // 1) Demonic Essence perk name matching (Base + DLC1 Health / Armor / Ammo)
+    Check(IsDemonicEssencePerkName("perk/slayer/essence/health/max_health_tier_1"),
+          "matches Base health essence perk");
+    Check(IsDemonicEssencePerkName("perk/slayer/essence/armor/max_armor_tier_2"),
+          "matches Base armor essence perk");
+    Check(IsDemonicEssencePerkName("perk/slayer/essence/ammo/shells_tier_1"),
+          "matches Base ammo essence perk");
+    Check(IsDemonicEssencePerkName(L"PERK\\SLAYER\\ESSENCE\\DLC\\MAX_HEALTH_PLUS_25"),
+          "matches DLC1 essence perk case-insensitively with backslashes");
+    Check(!IsDemonicEssencePerkName("perk/slayer/shield/saw_upgrade"),
+          "non-essence shield perk is ignored");
+    Check(!IsDemonicEssencePerkName("perk/slayer/weapon/shotgun_burn"),
+          "non-essence weapon perk is ignored");
+
+    // 2) Execute Twin #1 (orig) then Execute Twin #2 (twin):
+    {
+        PurgaTwinCoordinator coord;
+        int origObj = 1, twinObj = 2, perkCompObj = 3, perkDeclObj = 4;
+        void* origAi = &origObj;
+        void* twinAi = &twinObj;
+        void* perkComp = &perkCompObj;
+        void* perkDecl = &perkDeclObj;
+        bool origAlive = true;
+        bool twinAlive = true;
+        auto isAlive = [&](void* p) { return p == origAi ? origAlive : (p == twinAi ? twinAlive : false); };
+
+        coord.RegisterPair(origAi, twinAi, "ai4_ai_heavy_leader_battleknight_1");
+        Check(coord.ActivePairCount() == 1U, "pair registered");
+
+        void* sib = nullptr;
+        Check(coord.OnKillAllInEncounter(origAi, 1.0F, 2.0F, 3.0F, 7, 1000ULL, isAlive, &sib) ==
+                  PurgaTwinDecision::Suppress && sib == twinAi,
+              "1st twin ae_killAllAIInCurrentEncounter suppressed while 2nd twin lives");
+        Check(coord.OnRaiseUserFlag(origAi, "leader_dead", 1005ULL, isAlive, &sib) ==
+                  PurgaTwinDecision::Suppress && sib == twinAi,
+              "1st twin ae_encounter_RaiseUserFlag deferred while 2nd twin lives");
+        Check(coord.OnAddEssencePerk(perkComp, perkDecl, 1, 0, 1, 0,
+                                     "perk/slayer/essence/health/tier1",
+                                     1010ULL, isAlive, &sib) == PurgaTwinDecision::Suppress &&
+                  sib == twinAi,
+              "1st twin Demonic Essence deferred while 2nd twin lives");
+
+        origAlive = false;
+        const auto r1 = coord.OnAiDead(origAi, isAlive);
+        Check(!r1.replayKillAll && r1.replayUserFlags.empty() && !r1.replayEssence,
+              "death of 1st twin replays nothing while 2nd twin lives");
+
+        Check(coord.OnKillAllInEncounter(twinAi, 1.0F, 2.0F, 3.0F, 7, 9000ULL, isAlive, &sib) ==
+                  PurgaTwinDecision::Allow && sib == origAi,
+              "2nd twin ae_killAllAIInCurrentEncounter allowed after 1st twin died");
+        Check(coord.OnRaiseUserFlag(twinAi, "leader_dead", 9005ULL, isAlive, &sib) ==
+                  PurgaTwinDecision::Allow,
+              "2nd twin ae_encounter_RaiseUserFlag allowed");
+        Check(coord.OnAddEssencePerk(perkComp, perkDecl, 1, 0, 1, 0,
+                                     "perk/slayer/essence/health/tier1",
+                                     9010ULL, isAlive) == PurgaTwinDecision::Allow,
+              "2nd twin Demonic Essence granted ONCE");
+        Check(coord.OnAddEssencePerk(perkComp, perkDecl, 1, 0, 1, 0,
+                                     "perk/slayer/essence/health/tier1",
+                                     9020ULL, isAlive) == PurgaTwinDecision::Suppress,
+              "duplicate Demonic Essence strictly blocked");
+
+        twinAlive = false;
+        const auto r2 = coord.OnAiDead(twinAi, isAlive);
+        Check(!r2.replayKillAll && r2.replayUserFlags.empty() && !r2.replayEssence,
+              "OnAiDead(twin2) does not duplicate already-executed KillAll/Flags/Essence");
+        Check(coord.ActivePairCount() == 0U, "no active pairs remain");
+    }
+
+    // 3) Root anim-logic event logicLibrary:ai/leader_events:giveEssence (0x51A607D3)
+    {
+        Check(IsLeaderGiveEssenceEvent(kLeaderGiveEssenceEventId,
+                                       "idDeclLogicLibrary:ai/leader_events"),
+              "matches canonical ai/leader_events giveEssence event");
+        Check(IsLeaderGiveEssenceEvent(kLeaderGiveEssenceEventId, "AI\\LEADER_EVENTS"),
+              "matches case-insensitive backslash leader_events decl");
+        Check(IsLeaderGiveEssenceEvent(kLeaderGiveEssenceEventId, ""),
+              "matches giveEssence when declName omitted");
+        Check(!IsLeaderGiveEssenceEvent(0x12345678U, "ai/leader_events"),
+              "rejects unrelated eventId");
+        Check(!IsLeaderGiveEssenceEvent(kLeaderGiveEssenceEventId, "ai/other_events"),
+              "rejects unrelated logic library decl");
+
+        PurgaTwinCoordinator coord;
+        int origObj = 41, twinObj = 42, logicSysObj = 43, declObj = 44, perkCompObj = 45, perkDeclObj = 46;
+        void* origAi = &origObj;
+        void* twinAi = &twinObj;
+        bool origAlive = true;
+        bool twinAlive = true;
+        auto isAlive = [&](void* p) { return p == origAi ? origAlive : (p == twinAi ? twinAlive : false); };
+
+        coord.RegisterPair(origAi, twinAi, "ai/heavy/leader/baron");
+        void* sib = nullptr;
+        Check(coord.OnLeaderGiveEssence(&logicSysObj, origAi, &declObj, kLeaderGiveEssenceEventId,
+                                        1000ULL, isAlive, &sib) == PurgaTwinDecision::Suppress &&
+                  sib == twinAi,
+              "1st twin giveEssence suppressed while 2nd twin lives");
+        origAlive = false;
+        const auto r1 = coord.OnAiDead(origAi, isAlive);
+        Check(!r1.replayGiveEssence && !r1.replayEssence,
+              "1st twin death replays no giveEssence while 2nd twin lives");
+
+        Check(coord.OnLeaderGiveEssence(&logicSysObj, twinAi, &declObj, kLeaderGiveEssenceEventId,
+                                        8000ULL, isAlive, &sib) == PurgaTwinDecision::Allow &&
+                  sib == origAi,
+              "2nd twin giveEssence allowed ONCE after 1st twin died");
+        Check(coord.OnAddEssencePerk(&perkCompObj, &perkDeclObj, 1, 0, 0, 0,
+                                     "perk/slayer/essence/ammo_shells_capacity_1",
+                                     8005ULL, isAlive) == PurgaTwinDecision::Allow,
+              "2nd twin AddPerk inside giveEssence allowed ONCE");
+        Check(coord.OnLeaderGiveEssence(&logicSysObj, twinAi, &declObj, kLeaderGiveEssenceEventId,
+                                        8010ULL, isAlive) == PurgaTwinDecision::Suppress,
+              "duplicate giveEssence on same twin pair strictly blocked");
+        twinAlive = false;
+        const auto r2 = coord.OnAiDead(twinAi, isAlive);
+        Check(!r2.replayGiveEssence && !r2.replayEssence,
+              "OnAiDead(twin2) does not replay already-executed giveEssence");
+
+        // Twin #1 shot to death -> Twin #2 heart-ripped -> immediate single grant
+        PurgaTwinCoordinator coord2;
+        bool o2 = true, t2 = true;
+        auto isAlive2 = [&](void* p) { return p == origAi ? o2 : (p == twinAi ? t2 : false); };
+        coord2.RegisterPair(origAi, twinAi, "ai/heavy/leader/mancubus_fire");
+        o2 = false;
+        coord2.OnAiDead(origAi, isAlive2);
+        Check(coord2.OnLeaderGiveEssence(&logicSysObj, twinAi, &declObj, kLeaderGiveEssenceEventId,
+                                         5000ULL, isAlive2) == PurgaTwinDecision::Allow,
+              "2nd twin giveEssence allowed when 1st twin was shot to death");
+        Check(coord2.OnAddEssencePerk(&perkCompObj, &perkDeclObj, 1, 0, 0, 0,
+                                      "perk/slayer/essence/armor_1",
+                                      5005ULL, isAlive2) == PurgaTwinDecision::Allow,
+              "2nd twin AddPerk allowed immediately after 1st twin shot-death");
+
+        // Twin #1 heart-ripped (suppressed) -> Twin #2 shot to death -> replays giveEssence ONCE
+        PurgaTwinCoordinator coord3;
+        bool o3 = true, t3 = true;
+        auto isAlive3 = [&](void* p) { return p == origAi ? o3 : (p == twinAi ? t3 : false); };
+        coord3.RegisterPair(origAi, twinAi, "ai/superheavy/leader/komodo");
+        Check(coord3.OnLeaderGiveEssence(&logicSysObj, origAi, &declObj, kLeaderGiveEssenceEventId,
+                                         1000ULL, isAlive3) == PurgaTwinDecision::Suppress,
+              "1st twin giveEssence stashed");
+        o3 = false;
+        coord3.OnAiDead(origAi, isAlive3);
+        t3 = false;
+        const auto r3 = coord3.OnAiDead(twinAi, isAlive3);
+        Check(r3.replayGiveEssence && r3.giveEssence.valid &&
+                  r3.giveEssence.logicSystem == &logicSysObj &&
+                  r3.giveEssence.decl == &declObj &&
+                  r3.giveEssence.eventId == kLeaderGiveEssenceEventId &&
+                  !r3.replayEssence,
+              "shooting 2nd twin replays stashed giveEssence ONCE");
+        const auto r3Dup = coord3.OnAiDead(twinAi, isAlive3);
+        Check(!r3Dup.replayGiveEssence, "second OnAiDead does not double-replay giveEssence");
+    }
+
+    // 4) Delayed Purga twin spawn readiness policy
+    {
+        Check(EvaluatePurgaDelayedSpawn({500ULL, 5.0F, true, false}) ==
+                  PurgaDelayedSpawnAction::Wait,
+              "waits before min delay even if Twin #1 moved");
+        Check(EvaluatePurgaDelayedSpawn({1600ULL, 0.8F, true, false}) ==
+                  PurgaDelayedSpawnAction::Wait,
+              "waits after 1.5s while Twin #1 is still standing on spawner (< 2.2m)");
+        Check(EvaluatePurgaDelayedSpawn({1500ULL, 2.2F, true, false}) ==
+                  PurgaDelayedSpawnAction::SpawnAtPrimary,
+              "spawns at primary spawner once >= 1.5s elapsed and Twin #1 cleared >= 2.2m");
+        Check(EvaluatePurgaDelayedSpawn({2500ULL, 0.1F, true, true}) ==
+                  PurgaDelayedSpawnAction::Wait,
+              "waits before 3.5s pinned combat fallback even if damaged");
+        Check(EvaluatePurgaDelayedSpawn({3500ULL, 0.1F, true, true}) ==
+                  PurgaDelayedSpawnAction::SpawnPreferAlternate,
+              "uses alternate-preferred fallback at >= 3.5s when Twin #1 is pinned under fire");
+        Check(EvaluatePurgaDelayedSpawn({200ULL, 0.0F, false, true}) ==
+                  PurgaDelayedSpawnAction::SpawnAtPrimary,
+              "spawns immediately if Twin #1 dies early");
+        Check(EvaluatePurgaDelayedSpawn({kPurgaTwinMaxWaitMs, 0.0F, true, false}) ==
+                  PurgaDelayedSpawnAction::DropExpired,
+              "drops cleanly if safety max-wait cap expires without combat or movement");
+    }
+
+    // 5) Morale Shield sync, Morale Captain death deferral + Twin #2 promotion,
+    //    and universal CentralLogicDispatch giveEssence gating by handle
+    {
+        PurgaTwinCoordinator coord;
+        int origObj = 51, twinObj = 52, encObj = 53, otherEncObj = 54;
+        void* origAi = &origObj;
+        void* twinAi = &twinObj;
+        void* encMgr = &encObj;
+        bool origAlive = true;
+        bool twinAlive = true;
+        auto isAlive = [&](void* p) { return p == origAi ? origAlive : (p == twinAi ? twinAlive : false); };
+
+        constexpr std::uint32_t kOrigHandle = 0x10001234U;
+        constexpr std::uint32_t kTwinHandle = 0x20005678U;
+        coord.RegisterPair(origAi, twinAi, "ai/heavy/leader/pinky_rider_tier2",
+                           encMgr, true, kOrigHandle, kTwinHandle);
+
+        // BreakMoraleShield queries all living twins for encMgr
+        const auto twins = coord.GetTwinsForEncounter(encMgr, isAlive);
+        Check(twins.size() == 2U, "BreakMoraleShield finds both living twins in encMgr");
+        Check(coord.GetTwinsForEncounter(&otherEncObj, isAlive).empty(),
+              "unrelated encMgr returns no twins");
+
+        // Twin #1 executes giveEssence via CentralLogicDispatch -> suppressed
+        void* sib = nullptr;
+        Check(coord.OnLeaderGiveEssenceByHandle(0x90001234U, 2000ULL, isAlive, &sib) ==
+                  PurgaTwinDecision::Suppress && sib == twinAi,
+              "CentralLogicDispatch suppresses 1st twin giveEssence (spawnId masked)");
+
+        // Regular non-twin demon death while BOTH Morale Champion twins live MUST return NoAction!
+        int regularSoldier = 777;
+        const auto mReg = coord.OnEncounterAIKill(encMgr, &regularSoldier, isAlive, false);
+        Check(mReg.action == PurgaMoraleKillAction::NoAction && mReg.survivingTwin == nullptr,
+              "Notice_AIKill returns NoAction on regular non-twin demon kill (never resets morale)");
+
+        // Twin #1 dies in Notice_AIKill -> keep encounter alive & promote Twin #2
+        origAlive = false;
+        const auto m1 = coord.OnEncounterAIKill(encMgr, origAi, isAlive, true);
+        Check(m1.action == PurgaMoraleKillAction::SuppressCaptainDeathAndPromote &&
+                  m1.survivingTwin == twinAi,
+              "Notice_AIKill suppresses moraleCaptainDead on 1st twin and promotes Twin #2");
+
+        // Regular demon death while ONLY Twin #2 lives MUST STILL return NoAction!
+        const auto mReg2 = coord.OnEncounterAIKill(encMgr, &regularSoldier, isAlive, false);
+        Check(mReg2.action == PurgaMoraleKillAction::NoAction && mReg2.survivingTwin == nullptr,
+              "Notice_AIKill returns NoAction on regular demon kill while Twin #2 lives");
+
+        // Unresolved killedAi (nullptr) when vanilla raised captainDeadFlagWasSet -> still protects Twin #2
+        const auto mUnres = coord.OnEncounterAIKill(encMgr, nullptr, isAlive, true);
+        Check(mUnres.action == PurgaMoraleKillAction::SuppressCaptainDeathAndPromote &&
+                  mUnres.survivingTwin == twinAi,
+              "Notice_AIKill fallback promotes Twin #2 if killedAi unresolved but captainDead was set");
+
+        // Twin #2 executes giveEssence -> allowed ONCE
+        Check(coord.OnLeaderGiveEssenceByHandle(kTwinHandle, 12000ULL, isAlive, &sib) ==
+                  PurgaTwinDecision::Allow && sib == origAi,
+              "CentralLogicDispatch allows last twin giveEssence ONCE");
+        Check(coord.OnLeaderGiveEssenceByHandle(kTwinHandle, 12050ULL, isAlive) ==
+                  PurgaTwinDecision::Suppress,
+              "CentralLogicDispatch blocks duplicate giveEssence on same pair");
+
+        // Twin #2 dies in Notice_AIKill -> allow clean encounter completion
+        twinAlive = false;
+        const auto m2 = coord.OnEncounterAIKill(encMgr, twinAi, isAlive, true);
+        Check(m2.action == PurgaMoraleKillAction::AllowFinalCaptainDeath &&
+                  m2.survivingTwin == nullptr,
+              "Notice_AIKill allows final moraleCaptainDead once last twin dies");
+
+        // Fallback test: giveEssence sent by sync_entity (unknown handle)
+        PurgaTwinCoordinator coordFallback;
+        bool o2 = true, t2 = true;
+        auto isAlive2 = [&](void* p) { return p == origAi ? o2 : (p == twinAi ? t2 : false); };
+        coordFallback.RegisterPair(origAi, twinAi, "ai/heavy/leader/battleknight",
+                                   encMgr, false, kOrigHandle, kTwinHandle);
+        Check(coordFallback.OnLeaderGiveEssenceByHandle(0x00009999U, 1000ULL, isAlive2) ==
+                  PurgaTwinDecision::Suppress,
+              "sync_entity giveEssence suppressed while both twins alive");
+        o2 = false;
+        Check(coordFallback.OnLeaderGiveEssenceByHandle(0x00009999U, 1500ULL, isAlive2) ==
+                  PurgaTwinDecision::Suppress,
+              "sync_entity giveEssence still suppressed inside 1st twin death window");
+        Check(coordFallback.OnLeaderGiveEssenceByHandle(0x00009999U, 8000ULL, isAlive2) ==
+                  PurgaTwinDecision::Allow,
+              "sync_entity giveEssence allowed once 2nd (last) twin executes");
+    }
+}
+
+void TestPurgaExtraWaves() {
+    using namespace survival_shield;
+
+    // 1) Eligibility classifier: regular combat demons YES, bosses/minibosses/NPCs/ambient NO
+    const char* eligible[] = {
+        "ai/fodder/imp_1",
+        "ai/fodder/zombie_tier_1_2",
+        "ai/fodder/soldier_hell_1",
+        "ai/fodder/soldier_shield_tier1_1",
+        "ai/heavy/hellknight_1",
+        "ai/heavy/impstalker_2",
+        "ai/heavy/mancubus_fire_1",
+        "ai/heavy/arachnotron_1",
+        "ai/heavy/revenant_blood_1",
+        "ai/heavy/pinky_rider_tier1_1",
+        "ai/heavy/cacodemon_1",
+        "ai/heavy/whiplash_1",
+        "ai/heavy/battleknight_1",
+        "ai5_ai_heavy_revenant_blood_1",
+    };
+    for (const char* def : eligible) {
+        Check(IsEligibleForPurgaExtraWave(def, false, false), def);
+        Check(!IsEligibleForPurgaExtraWave(def, true, false), "empowered spawn excluded from extra wave");
+        Check(!IsEligibleForPurgaExtraWave(def, false, true), "morale champion excluded from extra wave");
+    }
+
+    const char* excluded[] = {
+        "ai/heavy/leader/pinky_rider_tier2_1",
+        "ai/heavy/leader/battleknight_1",
+        "ai/heavy/champion/mancubus_fire_1",
+        "ai/behemoth/vagary_boss_1",
+        "ai/superheavy/tyrant_1",
+        "ai/superheavy/agaddon_hunter_1",
+        "ai/superheavy/komodo_1",
+        "ai/superheavy/baron_1",
+        "ai/boss/prince_ahzrak_1",
+        "ai/boss/witch_1",
+        "ai/boss/kreed_maykr_1",
+        "ai/titan/serf_1",
+        "ai/npc/villager_running_1",
+        "ai/npc/sentinel_soldier_1",
+        "ai/ambient/tentacle_1",
+        "ai/ambient/super_tentacle_1",
+        "ai/superheavy/turret/tyrant_1",
+        "ai/ambient/buff_pod_1",
+        "prop/barrel_explosive_1",
+    };
+    for (const char* def : excluded) {
+        Check(!IsEligibleForPurgaExtraWave(def, false, false), def);
+    }
+
+    // 2) Heavy vs fodder prioritization helper
+    Check(IsPurgaExtraWaveHeavyDemon("ai/heavy/hellknight_1"), "hell knight is heavy");
+    Check(IsPurgaExtraWaveHeavyDemon("ai/heavy/arachnotron_1"), "arachnotron is heavy");
+    Check(!IsPurgaExtraWaveHeavyDemon("ai/fodder/imp_1"), "imp is fodder");
+    Check(!IsPurgaExtraWaveHeavyDemon("ai/fodder/zombie_tier_1"), "zombie is fodder");
+
+    // 3) Trigger predicate on WaitAIRemaining
+    Check(ShouldTriggerPurgaExtraWaveOnKill(false, true, 1, 0),
+          "triggers when last entity in wait (cur=1, target=0) dies");
+    Check(ShouldTriggerPurgaExtraWaveOnKill(false, true, 3, 2),
+          "triggers when cur=3 drops to target=2");
+    Check(!ShouldTriggerPurgaExtraWaveOnKill(false, true, 4, 2),
+          "does not trigger early when cur=4 > target+1");
+    Check(!ShouldTriggerPurgaExtraWaveOnKill(false, false, 1, 0),
+          "does not trigger when dying AI is not in this WaitAIRemaining list");
+    Check(!ShouldTriggerPurgaExtraWaveOnKill(true, true, 1, 0),
+          "strictly triggers at most ONCE per encounter");
+
+    // 3b) MatchesPurgaWaitFilter + WaitKillCount trigger predicate (m4_s4_barracks_left_lower_a style)
+    Check(MatchesPurgaWaitFilter(kEncounterSpawnAnyBit, "fodder", 0x08ULL, "FODDER"),
+          "MatchesPurgaWaitFilter matches ANY bit + case-insensitive group label");
+    Check(!MatchesPurgaWaitFilter(kEncounterSpawnAnyBit, "fodder", 0x08ULL, "heavy"),
+          "MatchesPurgaWaitFilter rejects mismatched group label");
+    Check(MatchesPurgaWaitFilter(0x0CULL, "", 0x04ULL, "assault"),
+          "MatchesPurgaWaitFilter matches explicit mask with empty wait label");
+    Check(!MatchesPurgaWaitFilter(0x0CULL, "", 0x20ULL, "assault"),
+          "MatchesPurgaWaitFilter rejects non-matching explicit mask");
+    Check(!ShouldTriggerPurgaExtraWaveOnKillCount(false, true, 0, 0),
+          "WaitKillCount target=0 never triggers (designer no-op)");
+    Check(!ShouldTriggerPurgaExtraWaveOnKillCount(false, true, 3, 5),
+          "WaitKillCount cur=3/5 does not trigger early");
+    Check(ShouldTriggerPurgaExtraWaveOnKillCount(false, true, 4, 5),
+          "WaitKillCount cur=4/5 triggers on completing 5th kill");
+    Check(!ShouldTriggerPurgaExtraWaveOnKillCount(false, true, 5, 5),
+          "WaitKillCount cur=5/5 (already satisfied) does not re-trigger");
+    Check(!ShouldTriggerPurgaExtraWaveOnKillCount(false, false, 4, 5),
+          "WaitKillCount ignores non-matching kills");
+    Check(!ShouldTriggerPurgaExtraWaveOnKillCount(true, true, 4, 5),
+          "WaitKillCount respects once-per-encounter guard");
+
+    // 4) Planner: non-boss wave (m4_s6_plaza_vista style: heavy + fodder escorts)
+    int spw1 = 1, spw2 = 2, spw3 = 3, spw4 = 4;
+    {
+        std::vector<PurgaWaveTemplateMeta> tmpls = {
+            {0x04ULL, "formation_1", &spw1, false}, // Imp
+            {0x04ULL, "formation_1", &spw1, false}, // Imp
+            {0x08ULL, "ledge", &spw2, false},       // Hell Soldier
+            {0x10ULL, "heavy", &spw3, true},        // Revenant (matches wait "heavy")
+            {0x20ULL, "heavy", &spw4, true},        // Hell Knight (matches wait "heavy")
+        };
+        const auto plan = PlanPurgaExtraWave(tmpls, kEncounterSpawnAnyBit, "HEAVY");
+        Check(plan.immediateIndices.size() == 2U,
+              "picks 2 immediate anchor heavies on distinct spawners (case-insensitive label)");
+        Check(plan.staggeredIndices.size() == 3U && plan.TotalCount() == 5U,
+              "includes wave escorts in staggered queue for authentic full tanda");
+    }
+
+    // 5) Planner: boss-only wait ("champion" / "Leader") -> ZERO regular templates match -> empty plan
+    {
+        std::vector<PurgaWaveTemplateMeta> tmpls = {
+            {0x04ULL, "fodder", &spw1, false},
+            {0x10ULL, "heavy", &spw2, true},
+        };
+        const auto plan = PlanPurgaExtraWave(tmpls, kEncounterSpawnAnyBit, "champion");
+        Check(plan.Empty(),
+              "boss-only waitAIRemaining(0, 'champion') produces empty plan (never spawns 4 minibosses)");
+    }
+
+    // 6) Planner: huge 25-demon phalanx capped cleanly to kPurgaExtraWaveMaxTotal (8)
+    //    and immediate anchors never duplicate the same spawner
+    {
+        std::vector<PurgaWaveTemplateMeta> tmpls;
+        for (int i = 0; i < 20; ++i) {
+            tmpls.push_back({0x08ULL, "fodder", &spw1, false});
+        }
+        tmpls.push_back({0x10ULL, "fodder", &spw1, true}); // heavy on spw1
+        tmpls.push_back({0x20ULL, "fodder", &spw1, true}); // heavy ALSO on spw1
+        tmpls.push_back({0x40ULL, "fodder", &spw2, true}); // heavy on distinct spw2
+        const auto plan = PlanPurgaExtraWave(tmpls, kEncounterSpawnAnyBit, "fodder");
+        Check(plan.TotalCount() == kPurgaExtraWaveMaxTotal,
+              "huge wave is capped at kPurgaExtraWaveMaxTotal (8) to avoid PC saturation");
+        Check(plan.immediateIndices.size() == 2U, "2 immediate anchors selected");
+        Check(tmpls[plan.immediateIndices[0]].targetSpawner !=
+                  tmpls[plan.immediateIndices[1]].targetSpawner,
+              "immediate anchors strictly use distinct spawners to prevent frame-0 overlap");
+    }
+}
+
+void TestMusicRocolaAndAntiFlicker() {
+    using namespace survival_shield;
+
+    // 0) Purga coordinator: non-twin encounters NEVER emit AllowFinalCaptainDeath
+    {
+        PurgaTwinCoordinator coord;
+        int unrelatedEnc = 1, mob = 2, champion = 3, twin = 4;
+        const auto mres = coord.OnEncounterAIKill(
+            &unrelatedEnc, &mob, [](void*) { return true; }, true);
+        Check(mres.action == PurgaMoraleKillAction::NoAction,
+              "non-twin encounter never logs/acts as Morale Champion twin");
+        coord.RegisterPair(&champion, &twin, "ai/heavy/champion/mancubus", &unrelatedEnc, true);
+        Check(coord.IsTrackedTwin(&champion) && coord.IsTrackedTwin(&twin),
+              "IsTrackedTwin matches registered twins");
+        Check(!coord.IsTrackedTwin(&mob), "IsTrackedTwin rejects untracked AI");
+    }
+
+    // 1) Official 28-track catalog
+    const auto cat = GetMusicCatalog();
+    Check(cat.size() == 28U, "catalog contains all 28 official tracks");
+    std::size_t baseCount = 0U;
+    std::size_t dlc1Count = 0U;
+    for (const auto& entry : cat) {
+        Check(entry.id != nullptr && entry.displayTitleEs != nullptr &&
+                  entry.displayTitleEs[0] != L'\0' && entry.switchId != 0U,
+              "catalog entry has non-empty id, Spanish title, and Wwise ID");
+        if (entry.requiresDlc1) {
+            ++dlc1Count;
+        } else {
+            ++baseCount;
+        }
+    }
+    Check(baseCount == 20U && dlc1Count == 8U, "20 base tracks + 8 DLC1 tracks");
+
+    // 2) Exact loop boundary rules:
+    //    - Set startSec (>0) -> loops back to startSec
+    //    - Unset startSec (0) -> loops back to second 1 (1.0s)
+    Check(ResolveCustomLoopRestartSec(96.0, 300.0) == 96.0,
+          "loop jumps back to player startSec (e.g. 1:36 = 96s)");
+    Check(ResolveCustomLoopRestartSec(0.0, 300.0) == 1.0,
+          "when player did NOT set startSec, loop jumps back to second 1 (1.0s)");
+    Check(ResolveCustomLoopRestartSec(0.0, 0.8) == 0.0,
+          "tiny <1.5s sample clamps safely to 0.0");
+    Check(ResolveCustomLoopEndSec(96.0, 224.0, 300.0) == 224.0,
+          "custom loopEndSec honored when valid");
+    Check(ResolveCustomLoopEndSec(96.0, 0.0, 300.0) == 300.0,
+          "unset loopEndSec defaults to track duration");
+
+    // 3) RocolaConfigStore JSON persistence + folder scanning
+    {
+        wchar_t tempDir[MAX_PATH]{};
+        GetTempPathW(MAX_PATH, tempDir);
+        const std::filesystem::path testRoot =
+            std::filesystem::path(tempDir) / L"ss_rocola_test_sandbox";
+        std::error_code ec;
+        std::filesystem::remove_all(testRoot, ec);
+        std::filesystem::create_directories(testRoot / L"music", ec);
+
+        {
+            std::ofstream f1(testRoot / L"music" / L"Epic Remix (Live).mp3", std::ios::binary);
+            f1 << "fake";
+            std::ofstream f2(testRoot / L"music" / L"Notes.txt", std::ios::binary);
+            f2 << "ignore me";
+        }
+
+        const std::wstring jsonPath = (testRoot / L"music_rocola.json").wstring();
+        RocolaConfigStore store(jsonPath);
+        store.ScanMusicFolder(testRoot / L"music");
+        auto snap = store.Snapshot();
+        Check(snap.customTracks.size() == 1U &&
+                  snap.customTracks[0].fileNameUtf8 == "Epic Remix (Live).mp3",
+              "ScanMusicFolder finds supported audio and ignores .txt");
+
+        snap.musicEnabled = true;
+        snap.shuffleSupercharge = false;
+        snap.superchargeHoldSec = 45;
+        snap.customVolume = 65;
+        snap.combatOverrideEnabled = true;
+        snap.selectedOfficialIds = {"m1_intro", "m16_upper_hell"};
+        snap.combatOfficialIds = {"m4_siege"};
+        snap.customTracks[0].startSec = 96.0;
+        snap.customTracks[0].loopEnabled = true;
+        snap.customTracks[0].loopEndSec = 224.0;
+        snap.customTracks[0].enabledCombat = true;
+        store.Apply(snap, true);
+
+        RocolaConfigStore reloaded(jsonPath);
+        Check(reloaded.Load(), "RocolaConfigStore reloads saved JSON");
+        const auto r = reloaded.Snapshot();
+        Check(r.musicEnabled && !r.shuffleSupercharge && r.superchargeHoldSec == 45 &&
+                  r.customVolume == 65 && r.combatOverrideEnabled,
+              "scalar Rocola settings round-trip");
+        Check(r.selectedOfficialIds.size() == 2U && r.combatOfficialIds.size() == 1U,
+              "official selection vectors round-trip");
+        Check(r.customTracks.size() == 1U && r.customTracks[0].startSec == 96.0 &&
+                  r.customTracks[0].loopEndSec == 224.0 && r.customTracks[0].enabledCombat,
+              "custom track startSec & loopEndSec round-trip");
+
+        const auto plNoDlc = reloaded.BuildSuperchargePlaylist(false, testRoot / L"music");
+        Check(plNoDlc.size() == 2U, "DLC1 official excluded when unowned; Base + custom kept");
+        const auto plDlc = reloaded.BuildSuperchargePlaylist(true, testRoot / L"music");
+        Check(plDlc.size() == 3U, "DLC1 official included when owned");
+
+        std::filesystem::remove_all(testRoot, ec);
+    }
+
+    // 4) 3.5s heavy -> pre_combat anti-flicker hysteresis
+    {
+        MusicController mc;
+        mc.OnGameSetSwitch(wwise_music::kSwitchM4Siege);
+        Check(mc.OnGameSetState(wwise_music::kStateMainHeavy, 1000ULL, true).callOriginal,
+              "initial main_heavy forwards to Wwise");
+        const auto flick = mc.OnGameSetState(wwise_music::kStateMainPreCombat, 2000ULL, true);
+        Check(!flick.callOriginal && flick.transition == MusicTransition::SuppressedPreCombatFlicker,
+              "brief pre_combat drop during active encounter is suppressed");
+        const auto resume = mc.OnGameSetState(wwise_music::kStateMainHeavy, 2600ULL, true);
+        Check(!resume.callOriginal && resume.transition == MusicTransition::SuppressedRedundantCombatState,
+              "returning to identical main_heavy after flicker does not restart stem");
+
+        // Sustained pre_combat >= 3500ms settles cleanly
+        mc.OnGameSetState(wwise_music::kStateMainPreCombat, 5000ULL, true);
+        Check(mc.PollDeferredPreCombat(7000ULL, true).transition == MusicTransition::None,
+              "pre_combat below 3.5s waits");
+        const auto settled = mc.PollDeferredPreCombat(8600ULL, true);
+        Check(settled.emitState && settled.targetState == wwise_music::kStateMainPreCombat &&
+                  settled.transition == MusicTransition::CommitDeferredPreCombat,
+              "pre_combat commits cleanly after 3.5s");
+
+        // Real drop to main_ambient always goes through immediately
+        mc.OnGameSetState(wwise_music::kStateMainHeavy, 9000ULL, true);
+        mc.OnGameSetState(wwise_music::kStateMainPreCombat, 9500ULL, true);
+        const auto amb = mc.OnGameSetState(wwise_music::kStateMainAmbient, 9700ULL, false);
+        Check(amb.callOriginal, "main_ambient forwards immediately without delay");
+    }
+
+    // 5) Custom track Supercharge lifecycle + Wwise silent ducking + Yield + Death
+    {
+        MusicController mc;
+        mc.SetBoostHoldMs(30000ULL);
+        mc.OnGameSetSwitch(wwise_music::kSwitchM4Siege);
+        mc.OnGameSetState(wwise_music::kStateMainHeavy, 1000ULL, true);
+
+        MusicPlaylistChoice custom{};
+        custom.isCustom = true;
+        custom.idOrFileUtf8 = "custom_boss.mp3";
+        custom.startSec = 96.0;
+        custom.loopEnabled = true;
+        custom.loopEndSec = 210.0;
+        const std::vector<MusicPlaylistChoice> pl = {custom};
+
+        const auto on = mc.Sync(true, 2000ULL, pl);
+        Check(on.transition == MusicTransition::BoostOn && on.useCustomAudio &&
+                  on.emitState && on.targetState == wwise_music::kStateSilent &&
+                  on.customTrack.startSec == 96.0 && on.customTrack.loopEndSec == 210.0,
+              "custom track boost ducks Wwise with silent and starts custom audio at startSec");
+        Check(mc.IsCustomBoostActive(), "IsCustomBoostActive true while custom track plays");
+
+        // Normal state updates suppressed while custom plays
+        const auto sup = mc.OnGameSetState(wwise_music::kStateMainAmbient, 5000ULL, false);
+        Check(!sup.callOriginal && sup.transition == MusicTransition::SuppressedGameState,
+              "vanilla ambient suppressed while custom hold timer active");
+
+        // Protected boss/cutscene yields immediately and stops custom audio
+        const auto yieldAct = mc.OnGameSetState(wwise_music::kStateBossPhase1, 6000ULL, true);
+        Check(yieldAct.transition == MusicTransition::YieldToProtected &&
+                  yieldAct.stopCustomAudio && yieldAct.callOriginal &&
+                  !mc.IsCustomBoostActive(),
+              "custom boost yields immediately to boss/cutscene and stops custom audio");
+
+        // Death / reload resets cleanly
+        mc.OnGameSetState(wwise_music::kStateMainHeavy, 7000ULL, true);
+        mc.Sync(true, 8000ULL, pl);
+        const auto deadAct = mc.OnDeathOrReload();
+        Check(deadAct.transition == MusicTransition::DeathOrReloadStop &&
+                  deadAct.stopCustomAudio && !deadAct.emitState,
+              "death/reload stops custom audio without re-emitting stale combat state");
+    }
+
+    // 6) Fail-closed DLC1 state & BuildSuperchargePlaylist/BuildCombatPlaylist gating
+    {
+        const auto cat = survival_shield::GetMusicCatalog();
+        int baseCount = 0;
+        int dlc1Count = 0;
+        std::string firstDlc1Id;
+        std::string firstBaseId;
+        for (const auto& entry : cat) {
+            if (entry.requiresDlc1) {
+                ++dlc1Count;
+                if (firstDlc1Id.empty()) {
+                    firstDlc1Id = entry.id;
+                }
+            } else {
+                ++baseCount;
+                if (firstBaseId.empty()) {
+                    firstBaseId = entry.id;
+                }
+            }
+        }
+        Check(baseCount == 20 && dlc1Count == 8 && !firstDlc1Id.empty() && !firstBaseId.empty(),
+              "music catalog splits cleanly into 20 base tracks and 8 DLC1 Revelations tracks");
+
+        const auto tempRoot =
+            std::filesystem::temp_directory_path() / L"survival_shield_dlc_music_test";
+        std::filesystem::remove_all(tempRoot);
+        std::filesystem::create_directories(tempRoot);
+        {
+            ScopedLocalAppDataOverride env(tempRoot);
+            if (env.Changed()) {
+                const auto missingState = survival_shield::LoadDlcState(survival_shield::DlcStatePath());
+                Check(!missingState.known && !missingState.dlc1Owned,
+                      "missing dlc_state.json fails closed (dlc1Owned == false)");
+
+                survival_shield::DlcState owned{};
+                owned.known = true;
+                owned.dlc1Owned = true;
+                owned.source = "test";
+                Check(survival_shield::SaveDlcState(survival_shield::DlcStatePath(), owned),
+                      "SaveDlcState persists owned flag");
+                const auto loadedOwned = survival_shield::LoadDlcState(survival_shield::DlcStatePath());
+                Check(loadedOwned.known && loadedOwned.dlc1Owned,
+                      "LoadDlcState restores owned DLC1 flag");
+            }
+        }
+        std::filesystem::remove_all(tempRoot);
+
+        survival_shield::RocolaConfigStore store;
+        store.SetPath(std::filesystem::temp_directory_path() / L"rocola_dlc_gate_nonexistent.json");
+        survival_shield::RocolaConfig cfg = store.Snapshot();
+        cfg.shuffleSupercharge = false;
+        cfg.combatOverrideEnabled = true;
+        cfg.selectedOfficialIds = {firstBaseId, firstDlc1Id};
+        cfg.combatOfficialIds = {firstDlc1Id};
+        store.Apply(cfg, false);
+
+        const auto supNoDlc = store.BuildSuperchargePlaylist(false, {});
+        const auto cmbNoDlc = store.BuildCombatPlaylist(false, {});
+        Check(supNoDlc.size() == 1 && supNoDlc[0].idOrFileUtf8 == firstBaseId,
+              "BuildSuperchargePlaylist hides DLC1 tracks when dlc1Owned is false");
+        Check(cmbNoDlc.empty(),
+              "BuildCombatPlaylist hides DLC1 tracks when dlc1Owned is false");
+
+        const auto supWithDlc = store.BuildSuperchargePlaylist(true, {});
+        const auto cmbWithDlc = store.BuildCombatPlaylist(true, {});
+        Check(supWithDlc.size() == 2 && cmbWithDlc.size() == 1 &&
+                  cmbWithDlc[0].idOrFileUtf8 == firstDlc1Id,
+              "DLC1 playlists include DLC1 tracks when dlc1Owned is true");
+    }
 }
 
 } // namespace
@@ -1002,6 +1729,9 @@ int main() {
     TestModsMenu();
     TestDlcDetector();
     TestPurgaMode();
+    TestPurgaTwinLeaders();
+    TestPurgaExtraWaves();
+    TestMusicRocolaAndAntiFlicker();
 
     if (g_failures != 0) {
         std::cerr << g_failures << " SurvivalShield check(s) failed.\n";

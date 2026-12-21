@@ -14,6 +14,8 @@
 #include "BurnEngine.hpp"
 #include "DlcDetector.hpp"
 #include "HudShared.hpp"
+#include "MusicController.hpp"
+#include "MusicIpc.hpp"
 #include "PurgaMode.hpp"
 #include "SurvivalShieldCore.hpp"
 #include "UiBridge.hpp"
@@ -25,6 +27,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <unordered_set>
@@ -79,6 +82,76 @@ constexpr std::uint32_t kTrampBossBarBcastRva = 0x00B89020;
 constexpr std::uint32_t kSlotBossBarBcastRva = 0x0B6130D0;
 constexpr std::uint32_t kTrampBossBarDeactRva = 0x00B8B360;
 constexpr std::uint32_t kSlotBossBarDeactRva = 0x0B6130D8;
+constexpr std::uint32_t kTrampAeKillAllEncRva = 0x00BA5990;
+constexpr std::uint32_t kSlotAeKillAllEncRva = 0x0B6130E0;
+constexpr std::uint32_t kTrampAeEncUserFlagRva = 0x00BA84B0;
+constexpr std::uint32_t kSlotAeEncUserFlagRva = 0x0B6130E8;
+constexpr std::uint32_t kTrampPerkAddRva = 0x00BA85C0;
+constexpr std::uint32_t kSlotPerkAddRva = 0x0B6130F0;
+constexpr std::uint32_t kTrampAnimLogicEventRva = 0x00BE6DE0;
+constexpr std::uint32_t kSlotAnimLogicEventRva = 0x0B6130F8;
+constexpr std::uint32_t kTrampGlobalEncUpdateRva = 0x00C29520;
+constexpr std::uint32_t kSlotGlobalEncUpdateRva = 0x0B613100;
+constexpr std::uint32_t kTrampBreakMoraleShieldRva = 0x00C91C60;
+constexpr std::uint32_t kSlotBreakMoraleShieldRva = 0x0B613108;
+constexpr std::uint32_t kTrampNoticeAiKillRva = 0x00CA4920;
+constexpr std::uint32_t kSlotNoticeAiKillRva = 0x0B613110;
+constexpr std::uint32_t kTrampLogicDispatchRva = 0x00CCC7A0;
+constexpr std::uint32_t kSlotLogicDispatchRva = 0x0B613118;
+constexpr std::uint32_t kTrampAkSetStateRva = 0x00D34B50;
+constexpr std::uint32_t kSlotAkSetStateRva = 0x0B613120;
+constexpr std::uint32_t kTrampAkSetSwitchRva = 0x00D7C230;
+constexpr std::uint32_t kSlotAkSetSwitchRva = 0x0B613128;
+constexpr std::uint32_t kTrampHasWarehouseItemRva = 0x00D7F240;
+constexpr std::uint32_t kSlotHasWarehouseItemRva = 0x0B613130;
+constexpr std::uint32_t kTrampCollListInGameRva = 0x00D855A0;
+constexpr std::uint32_t kSlotCollListInGameRva = 0x0B613138;
+constexpr std::uint32_t kTrampCollListProfileRva = 0x00D97800;
+constexpr std::uint32_t kSlotCollListProfileRva = 0x0B613140;
+constexpr std::uint32_t kTrampCampaignCompleteRva = 0x00D9B960;
+constexpr std::uint32_t kSlotCampaignCompleteRva = 0x0B613148;
+constexpr std::uint32_t kTrampCollPopulateRva = 0x00DAE8C0;
+constexpr std::uint32_t kSlotCollPopulateRva = 0x0B613150;
+constexpr std::uint32_t kTrampApplyCosmeticSkinRva = 0x00DEA630;
+constexpr std::uint32_t kSlotApplyCosmeticSkinRva = 0x0B613158;
+constexpr std::uint32_t kTrampFxAllocHandleRva = 0x00E01810;
+constexpr std::uint32_t kSlotFxAllocHandleRva = 0x0B613160;
+constexpr std::uint32_t kTrampEquippedSerializeRva = 0x00E022A0;
+constexpr std::uint32_t kSlotEquippedSerializeRva = 0x0B613168;
+constexpr std::uint32_t kTrampSetCosmeticFxRva = 0x00E69180;
+constexpr std::uint32_t kSlotSetCosmeticFxRva = 0x0B613170;
+constexpr std::uint32_t kTrampFxSetupRva = 0x00F4FEB0;
+constexpr std::uint32_t kSlotFxSetupRva = 0x0B613178;
+constexpr std::uint32_t kTrampFxStartParticleRva = 0x00F6A3D0;
+constexpr std::uint32_t kSlotFxStartParticleRva = 0x0B613180;
+constexpr std::uint32_t kTrampFxUpdateParticleRva = 0x00F6C4A0;
+constexpr std::uint32_t kSlotFxUpdateParticleRva = 0x0B613188;
+constexpr std::uint32_t kTrampFxStartLightRva = 0x00F6CB80;
+constexpr std::uint32_t kSlotFxStartLightRva = 0x0B613190;
+constexpr std::uint32_t kTrampFxUpdateLightRva = 0x00F77980;
+constexpr std::uint32_t kSlotFxUpdateLightRva = 0x0B613198;
+
+// Cosmetic FX callback & visibility scope RVAs (Update 5 verified):
+//   - AssignEntityPtr(idManagedClassPtr<idEntity>*, idEntity*) @ 0x00D984A0
+//   - idEntity FX component embedded idFXCallback vtable @ 0x03639078
+//   - idRenderModel::SetVisibilityScope(rm, enable, scopeMask) @ 0x008A3650
+//   - idRenderModel handle page table @ 0x08CF99F0
+constexpr std::uint32_t kAssignEntityPtrRva = 0x00D984A0;
+constexpr std::uint32_t kEntityFxCallbackVtableRva = 0x03639078;
+constexpr std::uint32_t kRenderModelSetVisScopeRva = 0x008A3650;
+constexpr std::uint32_t kRenderModelHandleTableRva = 0x08CF99F0;
+constexpr std::uint8_t kRmvsMenuBit = 0x08U;
+
+// Cosmetic-only idFXManager activation (Update 5 verified):
+//   - g_enableOldFxManager idCVar @ 0x0B28DB90 defaults to "0" and gates all 14 idFXManager methods.
+//   - idCVar::SetString(cvar, value, force) @ 0x0214C720.
+//   - Out of 24 direct idFXManager::AllocHandle (0x02C68020) call sites in the binary, ONLY 3 allocate
+//     cosmeticFxActionGroup (+0xE68 / +0x8190); all other 21 are legacy Doom Eternal FX callers.
+constexpr std::uint32_t kCvarEnableOldFxManagerRva = 0x0B28DB90;
+constexpr std::uint32_t kCVarSetStringRva = 0x0214C720;
+constexpr std::uintptr_t kCosmeticAllocCallerSetSkinFxRva = 0x0137493FU;   // idAnimatedEntity::SetCosmeticSkinFX
+constexpr std::uintptr_t kCosmeticAllocCallerHandsInitRva = 0x01A80469U;   // idHands::InitCosmeticFX
+constexpr std::uintptr_t kCosmeticAllocCallerFxCompInitRva = 0x01A2E163U;  // idAnimatedEntity FX comp +0xE68 init
 
 // Native Stacked Multi-Boss Health Bar HUD RVAs & offsets (Update 5 verified):
 //   - idUIDataSet_Morale_Data lives at [g_uiDataStore (0x0A5600C8)] + 0x2890
@@ -140,10 +213,66 @@ constexpr std::uint32_t kGetNodeComputedSizeRva = 0x005B8940;
 constexpr std::uint32_t kSaveGameMgrPtrRva = 0x0A560070;
 constexpr std::uint32_t kGetActiveSaveSlotNameRva = 0x01BC9EC0;
 constexpr std::uint32_t kApplyEmpoweredUpgradeRva = 0x013B6940;
+constexpr std::uint32_t kSetChampionShieldRva = 0x013F8460;
+constexpr std::uint32_t kGlobalEncCanSpawnAiRva = 0x01416410;
+constexpr std::uint32_t kResolveEntitySlotToEntityRva = 0x02685A10;
+constexpr std::uint32_t kCastToIdAiRva = 0x02749420;
+constexpr std::uint32_t kWaitAIRemainingVtableRva = 0x0361B750;
+constexpr std::uint32_t kWaitMultipleConditionsVtableRva = 0x0361B318;
+constexpr std::uint32_t kWaitKillCountVtableRva = 0x0361B5E8;
+constexpr std::size_t kEncStateOffset = 0x5A8U;
+constexpr std::size_t kEncMoraleSpawnDataOffset = 0x6A0U;
+constexpr std::size_t kEncMoraleShieldBrokenOffset = 0x7F4U;
+constexpr std::size_t kEncMaxMoraleOffset = 0x830U;
+constexpr std::size_t kEncCurrentMoraleOffset = 0x834U;
+constexpr std::size_t kEncMoraleCaptainDeadOffset = 0x838U;
+constexpr std::size_t kEncMoraleChampionPtrOffset = 0x840U;
+constexpr std::size_t kEncMoraleChampionRawPtrOffset = 0x848U;
+constexpr std::size_t kEncCombatIntensityOffset = 0x860U;
+constexpr std::size_t kEncFallbackIntensityOffset = 0x864U;
+constexpr std::size_t kMapEncManagersPtrOffset = 0x2CBA48U;
+constexpr std::size_t kMapEncManagersNumOffset = 0x2CBA50U;
+constexpr std::size_t kEncWaitListPtrOffset = 0xA60U;
+constexpr std::size_t kEncWaitListNumOffset = 0xA68U;
+constexpr std::size_t kWaitAiRemGroupLabelPtrOffset = 0x50U;
+constexpr std::size_t kWaitAiRemSpawnMaskOffset = 0x80U;
+constexpr std::size_t kWaitAiRemListPtrOffset = 0xA8U;
+constexpr std::size_t kWaitAiRemListNumOffset = 0xB0U;
+constexpr std::size_t kWaitAiRemTargetCountOffset = 0xC0U;
+constexpr std::size_t kWaitMultiChildrenPtrOffset = 0xB0U;
+constexpr std::size_t kWaitMultiChildrenNumOffset = 0xB8U;
+constexpr std::size_t kWaitKillCountGroupLabelPtrOffset = 0x50U;
+constexpr std::size_t kWaitKillCountSpawnMaskOffset = 0x80U;
+constexpr std::size_t kWaitKillCountCurOffset = 0xA8U;
+constexpr std::size_t kWaitKillCountTargetOffset = 0xACU;
+constexpr std::size_t kGlobalEncInCombatAudioOffset = 0x900U;
+constexpr std::size_t kGlobalEncInFallbackAudioOffset = 0x901U;
+constexpr std::size_t kGlobalEncCombatEncRawPtrOffset = 0x940U;
+constexpr std::size_t kGlobalEncFallbackEncRawPtrOffset = 0x960U;
+constexpr std::size_t kGlobalEncSoundEventDeclOffset = 0x9B8U;
+constexpr std::size_t kGlobalEncCombatStateDeclOffset = 0x9C0U;
+constexpr std::size_t kGlobalEncMusicStateDeclOffset = 0x9C8U;
+constexpr std::size_t kSpawnDataAiTypeOffset = 0x00U;
+constexpr std::size_t kSpawnDataGroupLabelPtrOffset = 0x30U;
+constexpr std::size_t kSpawnDataIsMoraleChampionOffset = 0x140U;
 constexpr std::uint32_t kManagedClassPtrAssignRva = 0x00D984A0;
+constexpr std::uint32_t kManagedClassPtrUnlinkRva = 0x004D0FF0;
+constexpr std::uint32_t kSpawnDataCtorRva = 0x00F8A350;
+constexpr std::uint32_t kSpawnDataDtorRva = 0x00F8A460;
+constexpr std::uint32_t kIdStrAssignRva = 0x018A36A0;
+constexpr std::uint32_t kIdListAssignRva = 0x00488E10;
+constexpr std::uint32_t kPhysicsGetOriginRva = 0x0198B050;
+constexpr std::size_t kSpawnDataSize = 0x150U;
+constexpr std::uint32_t kInvalidSpawnId = 0x1FFFFFEU;
+constexpr std::size_t kSpawnGroupSpawnersListOffset = 0x6A0U;
+constexpr std::size_t kSpawnGroupSpawnersNumOffset = 0x6A8U;
+constexpr std::size_t kSpawnGroupEntryStride = 0x38U;
 constexpr std::size_t kCampaignSetDiffFieldOffset = 0x148;
+constexpr std::int32_t kDifficultyRocolaSentinel = -2; // DIFFICULTY_NONE (unused in SP -> opens Rocola UI)
 constexpr std::int32_t kDifficultyNightmare = 3;
-constexpr std::int32_t kDifficultyPurgaSentinel = 6; // DIFFICULTY_NIGHTMARE_PLUS (unused in vanilla SP)
+constexpr std::int32_t kDifficultyUltraNightmare = 5;
+constexpr std::int32_t kDifficultyPurgaSentinel = 6;       // DIFFICULTY_NIGHTMARE_PLUS (unused in vanilla SP)
+constexpr std::int32_t kDifficultyJuicioFinalSentinel = 7; // DIFFICULTY_MAX (unused in SP -> Juicio Final permadeath)
 constexpr std::size_t kEntityGetNameVtableOffset = 0x100;
 constexpr std::size_t kTargetSpawnMaxCountOffset = 0x570;
 constexpr std::size_t kTargetSpawnBoundsTestOffset = 0x580;
@@ -161,6 +290,12 @@ constexpr std::uint32_t kAmpedMeterGetMaxChargeRva = 0x019CE150;
 // Native idDeclDamage lookup + idMapInstanceLocal::RadiusDamage (Update 5,
 // verified from 0x01624BD6 and idChainSpear::OnStabRadialDamageTriggered @ 0x01FB84A6).
 constexpr std::uint32_t kGetDeclDamageListRva = 0x01D1B780;
+constexpr std::uint32_t kGetDeclWarehouseItemListRva = 0x01CED5E0; // returns idDeclTypeInfo* @ 0x0A940320
+constexpr std::uint32_t kGetDeclCollectiblesListRva = 0x01CEFA20;  // returns idDeclTypeInfo* @ 0x0A940810
+constexpr std::uint32_t kDeclReloadFromFileWrapperRva = 0x00476F30; // 2-arg wrapper (decl, readFromContainer) -> 0x00476FB0
+constexpr std::uint32_t kGetProductionRva = 0x0213A850;
+constexpr std::uint32_t kSetProductionRva = 0x0213ADC0;
+constexpr std::uint32_t kResourceManagerPtrRva = 0x07AB42C8;
 constexpr std::uint32_t kFindDeclRva = 0x004872F0;
 constexpr std::uint32_t kRadiusDamageRva = 0x00E2C980;
 constexpr std::size_t kDeclDamageParmsOffset = 0xD98;
@@ -215,6 +350,26 @@ constexpr std::uint32_t kMapInstancePtrRva = 0x0A564640;
 constexpr std::size_t kMapSubTypeOffset = 0x14E8;
 constexpr std::size_t kMapGameTypeOffset = 0x14EC;
 constexpr std::size_t kMapNamePtrOffset = 0x247608;
+
+// Read-only Wwise state table & music object probes (verified in Update 5 @
+// 0x00D25920 [GetWwiseStates = +0x4D530], 0x00D25840 [GetMusicSystem = +0x2CB570],
+// 0x00D29608 [musicGameObjectId = +0x1A40], and 0x00D5012F..0x00D50184).
+constexpr std::uint32_t kSoundSystemPtrRva = 0x07AB4838;
+constexpr std::size_t kSoundWwiseStatesOffset = 0x04D530;
+constexpr std::size_t kSoundMusicSystemOffset = 0x2CB570;
+constexpr std::size_t kMusicSystemGameObjOffset = 0x1A40;
+constexpr std::size_t kWwiseStatesArrayPtrOffset = 0x1A40;
+constexpr std::size_t kWwiseStatesCountOffset = 0x1A48;
+constexpr std::size_t kWwiseStatesEntryStride = 0x128;
+constexpr std::size_t kWwiseStatesCurrentOffset = 0x120;
+
+// Wwise MASTER CAkMusicSwitchCntr (0x005B7121) runtime Rule[0] transition tuner (Update 5 verified):
+constexpr std::uint32_t kWwiseIdxAudioNodePtrRva = 0x0B120770;
+constexpr std::uint32_t kWwiseSampleRateRva = 0x06B4DB88;
+constexpr std::uint32_t kWwiseMusicSwitchCntrVtableRva = 0x03B0B900;
+constexpr std::uint32_t kWwiseMasterMusicSwitchNodeId = 0x005B7121U;
+constexpr std::size_t kWwiseMusicTransAwareRulesPtrOffset = 0x128U;
+constexpr std::size_t kWwiseMusicTransAwareRulesCountOffset = 0x130U;
 
 // Native idUIColorManager + UI ColorComponent globals (verified in Update 5 @
 // 0x004F71D0, 0x004F7460, 0x004F7630, 0x005AD740, 0x005BF606, 0x006AF7E0, 0x00704430).
@@ -360,6 +515,191 @@ std::uintptr_t g_trampolineHudScrPreUpd = 0;
 std::uintptr_t g_trampolineBossScrDtor = 0;
 std::uintptr_t g_trampolineBossBarBcast = 0;
 std::uintptr_t g_trampolineBossBarDeact = 0;
+std::uintptr_t g_trampolineAeKillAllEnc = 0;
+std::uintptr_t g_trampolineAeEncUserFlag = 0;
+std::uintptr_t g_trampolinePerkAdd = 0;
+std::uintptr_t g_trampolineAnimLogicEvent = 0;
+std::uintptr_t g_trampolineGlobalEncUpdate = 0;
+std::uintptr_t g_trampolineBreakMoraleShield = 0;
+std::uintptr_t g_trampolineNoticeAiKill = 0;
+std::uintptr_t g_trampolineLogicDispatch = 0;
+std::uintptr_t g_trampolineAkSetState = 0;
+std::uintptr_t g_trampolineAkSetSwitch = 0;
+std::uintptr_t g_trampolineHasWarehouseItem = 0;
+std::uintptr_t g_trampolineCollListInGame = 0;
+std::uintptr_t g_trampolineCollListProfile = 0;
+std::uintptr_t g_trampolineCampaignComplete = 0;
+std::uintptr_t g_trampolineCollPopulate = 0;
+std::uintptr_t g_trampolineApplyCosmeticSkin = 0;
+std::uintptr_t g_trampolineFxAllocHandle = 0;
+std::uintptr_t g_trampolineEquippedSerialize = 0;
+std::uintptr_t g_trampolineSetCosmeticFx = 0;
+std::uintptr_t g_trampolineFxSetup = 0;
+std::uintptr_t g_trampolineFxStartParticle = 0;
+std::uintptr_t g_trampolineFxUpdateParticle = 0;
+std::uintptr_t g_trampolineFxStartLight = 0;
+std::uintptr_t g_trampolineFxUpdateLight = 0;
+std::uintptr_t g_cachedModuleBase = 0;
+std::atomic<void*> g_lastGlobalEncMgr{nullptr};
+std::atomic<std::uint64_t> g_worldGeneration{1ULL};
+std::atomic<bool> g_activeEncounterRunning{false};
+
+// Dynamic Music / Rocola state & IPC
+MusicController g_music;
+std::atomic<std::uint64_t> g_musicGameObjectId{0ULL};
+std::atomic<std::uint64_t> g_rocolaOpenReqSeq{0ULL};
+std::atomic<bool> g_rocolaPreviewCustomActive{false};
+std::atomic<bool> g_rocolaPreviewOfficialActive{false};
+std::mutex g_musicIpcMutex;
+HANDLE g_musicIpcMapping = nullptr;
+MusicIpcState* g_musicIpc = nullptr;
+std::uint64_t g_customPlaySeq = 0ULL;
+std::filesystem::path g_musicFolderPath;
+
+using AkSetStateFn = std::uint32_t(__fastcall*)(std::uint32_t stateGroup, std::uint32_t state);
+using AkSetSwitchFn = std::uint32_t(__fastcall*)(std::uint32_t switchGroup,
+                                                 std::uint32_t switchState,
+                                                 std::uint64_t gameObjectId);
+
+std::uint32_t TryInvokeAkSetState(std::uintptr_t tramp,
+                                  std::uint32_t groupId,
+                                  std::uint32_t stateId) noexcept {
+    if (tramp == 0) {
+        return 0U;
+    }
+    __try {
+        return reinterpret_cast<AkSetStateFn>(tramp)(groupId, stateId);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0xFFFFFFFFU;
+    }
+}
+
+std::uint32_t TryInvokeAkSetSwitch(std::uintptr_t tramp,
+                                   std::uint32_t groupId,
+                                   std::uint32_t switchId,
+                                   std::uint64_t gameObjId) noexcept {
+    if (tramp == 0 || gameObjId == 0ULL) {
+        return 0U;
+    }
+    __try {
+        return reinterpret_cast<AkSetSwitchFn>(tramp)(groupId, switchId, gameObjId);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0xFFFFFFFFU;
+    }
+}
+
+// Coordinates Purga Mode twin pairs so killing the 1st twin of a stat-upgrade
+// Leader does not wipe the surviving twin or prematurely award Demonic Essence.
+PurgaTwinCoordinator g_purgaTwins;
+
+using AeKillAllEncFn = void*(__fastcall*)(void* aiEntity,
+                                          void* retOut,
+                                          void* animEvent,
+                                          float f0,
+                                          float f1,
+                                          float f2,
+                                          std::int32_t flags);
+using AeEncUserFlagFn = void*(__fastcall*)(void* aiEntity,
+                                           void* retOut,
+                                           void* animEvent,
+                                           const char* flagName);
+using PerkAddFn = void(__fastcall*)(void* perkComp,
+                                    void* perkDecl,
+                                    std::uint8_t arg3,
+                                    std::uint8_t arg4,
+                                    std::uint8_t arg5,
+                                    std::uint8_t arg6);
+using AnimLogicEventFn = void(__fastcall*)(void* logicSystem,
+                                           void* entity,
+                                           void* logicEventProps);
+using GlobalEncUpdateFn = void(__fastcall*)(void* globalEncMgr, void* mapInstance);
+using BreakMoraleShieldFn = void(__fastcall*)(void* encMgr);
+using NoticeAiKillFn = void(__fastcall*)(void* encMgr,
+                                         void* a2,
+                                         std::uint64_t a3,
+                                         std::uint64_t a4,
+                                         std::int32_t entityIndex,
+                                         std::uint64_t a6,
+                                         std::uint64_t a7,
+                                         std::uint64_t a8);
+using LogicDispatchFn = void(__fastcall*)(void* logicSystem, void* msg);
+using SetChampionShieldFn = void(__fastcall*)(void* encMgr, std::uint8_t enable, void* ai);
+using GlobalEncCanSpawnAiFn = std::uint8_t(__fastcall*)(void* globalEncMgr, std::int32_t count);
+
+struct AnimLogicEventProps {
+    void* decl = nullptr;
+    std::uint32_t eventId = 0U;
+    std::uint32_t pad = 0U;
+};
+static_assert(sizeof(AnimLogicEventProps) == 0x10U, "AnimLogicEventProps size mismatch");
+
+bool CallAeKillAllEncSeh(std::uintptr_t tramp,
+                         void* aiEntity,
+                         float f0,
+                         float f1,
+                         float f2,
+                         std::int32_t flags) noexcept {
+    if (tramp == 0 || aiEntity == nullptr) {
+        return false;
+    }
+    std::uint64_t dummyRet[4]{};
+    __try {
+        reinterpret_cast<AeKillAllEncFn>(tramp)(aiEntity, dummyRet, nullptr, f0, f1, f2, flags);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool CallAeEncUserFlagSeh(std::uintptr_t tramp,
+                          void* aiEntity,
+                          const char* flagName) noexcept {
+    if (tramp == 0 || aiEntity == nullptr || flagName == nullptr || flagName[0] == '\0') {
+        return false;
+    }
+    std::uint64_t dummyRet[4]{};
+    __try {
+        reinterpret_cast<AeEncUserFlagFn>(tramp)(aiEntity, dummyRet, nullptr, flagName);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool CallPerkAddSeh(std::uintptr_t tramp,
+                    void* perkComp,
+                    void* perkDecl,
+                    std::uint8_t arg3,
+                    std::uint8_t arg4,
+                    std::uint8_t arg5,
+                    std::uint8_t arg6) noexcept {
+    if (tramp == 0 || perkComp == nullptr || perkDecl == nullptr) {
+        return false;
+    }
+    __try {
+        reinterpret_cast<PerkAddFn>(tramp)(perkComp, perkDecl, arg3, arg4, arg5, arg6);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool CallAnimLogicEventSeh(std::uintptr_t tramp,
+                           void* logicSystem,
+                           void* entity,
+                           void* decl,
+                           std::uint32_t eventId) noexcept {
+    if (tramp == 0 || logicSystem == nullptr || entity == nullptr || decl == nullptr) {
+        return false;
+    }
+    AnimLogicEventProps props{decl, eventId, 0U};
+    __try {
+        reinterpret_cast<AnimLogicEventFn>(tramp)(logicSystem, entity, &props);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
 
 // Native Stacked Multi-Boss Health Bar state (supports up to 4 simultaneous boss bars
 // so Purga Mode twins never collide on the single vanilla idUIDataSet_Morale_Data slot).
@@ -445,7 +785,12 @@ alignas(16) ExtraSlotCollectibleBlock g_extraSlotCollectibles[kMaxExtraCollectib
 std::atomic<bool> g_extraSlotCollectibleLogged[kMaxExtraCollectibleSlots]{};
 
 PurgaSlotStore g_purgaSlots;
+PurgaRewardStore g_purgaRewards;
+std::mutex g_rewardsReloadMutex;
+std::atomic<ULONGLONG> g_lastRewardsReloadMs{0ULL};
+std::mutex g_customCollListMutex;
 std::atomic<bool> g_purgaModeActive{false};
+std::atomic<std::uint8_t> g_purgaTierActive{0};
 std::atomic<unsigned> g_purgaTwinsSpawned{0};
 std::mutex g_purgaLogMutex;
 int g_lastLoggedPurgaActive = -1;
@@ -455,9 +800,10 @@ std::unordered_set<std::string> g_purgaObsSeen;
 constexpr std::size_t kPurgaObsMaxUnique = 40U;
 
 thread_local bool tl_inPurgaTwinSpawn = false;
+thread_local bool tl_inPurgaExtraWaveSpawn = false;
 thread_local bool tl_inEncounterSpawnAi = false;
 thread_local int tl_empoweredSpawnDepth = 0;
-thread_local std::int32_t tl_empoweredType = 0;
+thread_local std::int32_t tl_empoweredType = -1;
 thread_local void* tl_pendingEmpoweredTwin = nullptr;
 std::atomic<int> g_lastLoggedGameType{-1};
 std::atomic<int> g_lastLoggedSubType{-1};
@@ -1820,6 +2166,632 @@ void SyncShieldSawReticleColor(bool wantBlue) noexcept {
     }
 }
 
+std::uint32_t ProbeLiveWwiseMusicState() noexcept {
+    const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    if (moduleBase == 0) {
+        return 0U;
+    }
+    std::uintptr_t soundSystem = 0;
+    if (!SafeRead(reinterpret_cast<const void*>(moduleBase + kSoundSystemPtrRva),
+                  &soundSystem, sizeof(soundSystem)) ||
+        soundSystem == 0) {
+        return 0U;
+    }
+    const std::uintptr_t wwiseStates = soundSystem + kSoundWwiseStatesOffset;
+    std::uintptr_t entriesBase = 0;
+    std::int32_t entryCount = 0;
+    if (!SafeRead(reinterpret_cast<const void*>(wwiseStates + kWwiseStatesArrayPtrOffset),
+                  &entriesBase, sizeof(entriesBase)) ||
+        entriesBase == 0 ||
+        !SafeRead(reinterpret_cast<const void*>(wwiseStates + kWwiseStatesCountOffset),
+                  &entryCount, sizeof(entryCount)) ||
+        entryCount <= 0 || entryCount > 256) {
+        return 0U;
+    }
+    for (std::int32_t i = 0; i < entryCount; ++i) {
+        const std::uintptr_t entry =
+            entriesBase + static_cast<std::size_t>(i) * kWwiseStatesEntryStride;
+        std::uint32_t groupId = 0U;
+        if (!SafeRead(reinterpret_cast<const void*>(entry), &groupId, sizeof(groupId))) {
+            break;
+        }
+        if (groupId == wwise_music::kGroupMusicTitanStates) {
+            std::uint32_t currentState = 0U;
+            if (SafeRead(reinterpret_cast<const void*>(entry + kWwiseStatesCurrentOffset),
+                         &currentState, sizeof(currentState))) {
+                return currentState;
+            }
+            return 0U;
+        }
+    }
+    return 0U;
+}
+
+std::uint64_t ResolveMusicGameObjectId() noexcept {
+    const std::uint64_t cached = g_musicGameObjectId.load(std::memory_order_relaxed);
+    if (cached != 0ULL) {
+        return cached;
+    }
+    const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    if (moduleBase == 0) {
+        return 0ULL;
+    }
+    std::uintptr_t soundSystem = 0;
+    if (!SafeRead(reinterpret_cast<const void*>(moduleBase + kSoundSystemPtrRva),
+                  &soundSystem, sizeof(soundSystem)) ||
+        soundSystem == 0) {
+        return 0ULL;
+    }
+    std::uint64_t gameObjId = 0ULL;
+    if (!SafeRead(reinterpret_cast<const void*>(
+                      soundSystem + kSoundMusicSystemOffset + kMusicSystemGameObjOffset),
+                  &gameObjId, sizeof(gameObjId)) ||
+        gameObjId == 0ULL || gameObjId == ~0ULL) {
+        return 0ULL;
+    }
+    if (g_musicGameObjectId.exchange(gameObjId, std::memory_order_relaxed) == 0ULL) {
+        wchar_t line[160]{};
+        swprintf_s(line, L"[music] probed live musicGameObjectId=0x%llX",
+                   static_cast<unsigned long long>(gameObjId));
+        LogLine(line);
+    }
+    return gameObjId;
+}
+
+enum class MasterRulePreset : std::uint8_t {
+    Vanilla = 0,
+    BoostOnImmediate,
+    BoostOnBeatSync,
+    BoostOffSmooth,
+    YieldFast,
+};
+
+struct AkMusicTransitionRuleLayout {
+    std::uint32_t* srcIDs;          // +0x00
+    std::uint32_t srcLen;           // +0x08
+    std::uint32_t srcCap;           // +0x0C
+    std::uint32_t* dstIDs;          // +0x10
+    std::uint32_t dstLen;           // +0x18
+    std::uint32_t dstCap;           // +0x1C
+    std::int32_t srcTransTime;      // +0x20 (ms)
+    std::uint32_t srcFadeCurve;     // +0x24
+    std::int32_t srcFadeOffset;     // +0x28 (samples)
+    std::uint32_t srcCueFilterHash; // +0x2C
+    std::uint32_t srcFlags;         // +0x30
+    std::int32_t dstTransTime;      // +0x34 (ms)
+    std::uint32_t dstFadeCurve;     // +0x38
+    std::int32_t dstFadeOffset;     // +0x3C (samples)
+    std::uint32_t dstCueFilterHash; // +0x40
+    std::uint32_t dstJumpToID;      // +0x44
+    std::uint16_t dstFlags;         // +0x48
+    std::uint16_t dstPad;           // +0x4A
+    std::uint32_t pad4C;            // +0x4C
+    void* pTransObj;                // +0x50
+    std::uint64_t pad58;            // +0x58
+};
+static_assert(sizeof(AkMusicTransitionRuleLayout) == 0x60U,
+              "AkMusicTransitionRuleLayout size mismatch");
+
+struct MasterRule0Params {
+    std::int32_t srcTransTime = 0;
+    std::uint32_t srcFadeCurve = 0U;
+    std::int32_t srcFadeOffset = 0;
+    std::uint32_t srcFlags = 0U;
+    std::int32_t dstTransTime = 0;
+    std::uint32_t dstFadeCurve = 0U;
+    std::int32_t dstFadeOffset = 0;
+    std::uint16_t dstFlags = 0U;
+};
+
+std::mutex g_masterRuleMutex;
+bool g_masterRuleVanillaCaptured = false;
+MasterRule0Params g_masterRuleVanilla{};
+MasterRulePreset g_masterRuleCurrent = MasterRulePreset::Vanilla;
+bool g_masterRuleVerifyLogged = false;
+
+bool LocateVerifiedMasterRule0Seh(std::uintptr_t moduleBase,
+                                  AkMusicTransitionRuleLayout** outRule0,
+                                  std::uint32_t* outSampleRate,
+                                  std::uint32_t* outRuleCount) noexcept {
+    if (moduleBase == 0 || outRule0 == nullptr || outSampleRate == nullptr) {
+        return false;
+    }
+    *outRule0 = nullptr;
+    *outSampleRate = 48000U;
+    if (outRuleCount != nullptr) {
+        *outRuleCount = 0U;
+    }
+    __try {
+        void* idxAudioNode = *reinterpret_cast<void* const*>(
+            moduleBase + kWwiseIdxAudioNodePtrRva);
+        if (idxAudioNode == nullptr) {
+            return false;
+        }
+        const auto bucketCount = *reinterpret_cast<const std::uint32_t*>(
+            static_cast<const char*>(idxAudioNode) + 0x48);
+        auto* buckets = *reinterpret_cast<void* const* const*>(
+            static_cast<const char*>(idxAudioNode) + 0x40);
+        if (bucketCount == 0U || bucketCount > 0x100000U || buckets == nullptr) {
+            return false;
+        }
+        const std::uint32_t bucketIdx = kWwiseMasterMusicSwitchNodeId % bucketCount;
+        const char* entry = static_cast<const char*>(buckets[bucketIdx]);
+        const char* foundEntry = nullptr;
+        for (int step = 0; step < 64 && entry != nullptr; ++step) {
+            const auto key = *reinterpret_cast<const std::uint32_t*>(entry + 0x10);
+            if (key == kWwiseMasterMusicSwitchNodeId) {
+                foundEntry = entry;
+                break;
+            }
+            entry = *reinterpret_cast<const char* const*>(entry + 0x08);
+        }
+        if (foundEntry == nullptr) {
+            return false;
+        }
+        char* node = const_cast<char*>(foundEntry) - 0x10;
+        const auto vtbl = *reinterpret_cast<const std::uintptr_t*>(node);
+        if (vtbl != moduleBase + kWwiseMusicSwitchCntrVtableRva) {
+            return false;
+        }
+        auto* rulesPtr = *reinterpret_cast<AkMusicTransitionRuleLayout* const*>(
+            node + kWwiseMusicTransAwareRulesPtrOffset);
+        const auto rulesCount = *reinterpret_cast<const std::uint32_t*>(
+            node + kWwiseMusicTransAwareRulesCountOffset);
+        if (rulesPtr == nullptr || rulesCount == 0U || rulesCount > 256U) {
+            return false;
+        }
+        const AkMusicTransitionRuleLayout& r0 = rulesPtr[0];
+        if (r0.srcLen != 1U || r0.dstLen != 1U ||
+            r0.srcIDs == nullptr || r0.dstIDs == nullptr ||
+            r0.pTransObj != nullptr ||
+            r0.srcIDs[0] != 0xFFFFFFFFU || r0.dstIDs[0] != 0xFFFFFFFFU) {
+            return false;
+        }
+        std::uint32_t sr = *reinterpret_cast<const std::uint32_t*>(
+            moduleBase + kWwiseSampleRateRva);
+        if (sr < 22050U || sr > 192000U) {
+            sr = 48000U;
+        }
+        *outRule0 = &rulesPtr[0];
+        *outSampleRate = sr;
+        if (outRuleCount != nullptr) {
+            *outRuleCount = rulesCount;
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool ReadMasterRule0ParamsSeh(const AkMusicTransitionRuleLayout* r0,
+                              MasterRule0Params* out) noexcept {
+    if (r0 == nullptr || out == nullptr) {
+        return false;
+    }
+    __try {
+        out->srcTransTime = r0->srcTransTime;
+        out->srcFadeCurve = r0->srcFadeCurve;
+        out->srcFadeOffset = r0->srcFadeOffset;
+        out->srcFlags = r0->srcFlags;
+        out->dstTransTime = r0->dstTransTime;
+        out->dstFadeCurve = r0->dstFadeCurve;
+        out->dstFadeOffset = r0->dstFadeOffset;
+        out->dstFlags = r0->dstFlags;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool WriteMasterRule0ParamsSeh(AkMusicTransitionRuleLayout* r0,
+                               const MasterRule0Params& p) noexcept {
+    if (r0 == nullptr) {
+        return false;
+    }
+    __try {
+        r0->srcTransTime = p.srcTransTime;
+        r0->srcFadeCurve = p.srcFadeCurve;
+        r0->srcFadeOffset = p.srcFadeOffset;
+        r0->srcFlags = p.srcFlags;
+        r0->dstTransTime = p.dstTransTime;
+        r0->dstFadeCurve = p.dstFadeCurve;
+        r0->dstFadeOffset = p.dstFadeOffset;
+        r0->dstFlags = p.dstFlags;
+        _ReadWriteBarrier();
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+const wchar_t* MasterRulePresetName(MasterRulePreset preset) noexcept {
+    switch (preset) {
+        case MasterRulePreset::Vanilla: return L"Vanilla";
+        case MasterRulePreset::BoostOnImmediate: return L"BoostOnImmediate";
+        case MasterRulePreset::BoostOnBeatSync: return L"BoostOnBeatSync";
+        case MasterRulePreset::BoostOffSmooth: return L"BoostOffSmooth";
+        case MasterRulePreset::YieldFast: return L"YieldFast";
+        default: return L"Unknown";
+    }
+}
+
+bool TuneWwiseMasterRule0(MasterRulePreset preset) noexcept {
+    const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    if (moduleBase == 0) {
+        return false;
+    }
+    std::lock_guard lock(g_masterRuleMutex);
+    if (preset == MasterRulePreset::Vanilla && !g_masterRuleVanillaCaptured) {
+        return true;
+    }
+
+    AkMusicTransitionRuleLayout* r0 = nullptr;
+    std::uint32_t sampleRate = 48000U;
+    std::uint32_t ruleCount = 0U;
+    if (!LocateVerifiedMasterRule0Seh(moduleBase, &r0, &sampleRate, &ruleCount) || r0 == nullptr) {
+        return false;
+    }
+
+    if (!g_masterRuleVanillaCaptured) {
+        MasterRule0Params orig{};
+        if (!ReadMasterRule0ParamsSeh(r0, &orig)) {
+            return false;
+        }
+        g_masterRuleVanilla = orig;
+        g_masterRuleVanillaCaptured = true;
+        if (!g_masterRuleVerifyLogged) {
+            g_masterRuleVerifyLogged = true;
+            wchar_t line[320]{};
+            swprintf_s(line,
+                       L"[music] verified Wwise MASTER Rule[0] (0x%08X, rules=%u, sr=%u): "
+                       L"vanilla OUT=%dms/c%u/off=%d/fl=0x%X IN=%dms/c%u/off=%d/fl=0x%X",
+                       kWwiseMasterMusicSwitchNodeId, ruleCount, sampleRate,
+                       orig.srcTransTime, orig.srcFadeCurve, orig.srcFadeOffset, orig.srcFlags,
+                       orig.dstTransTime, orig.dstFadeCurve, orig.dstFadeOffset, orig.dstFlags);
+            LogLine(line);
+        }
+    }
+
+    auto msToSamples = [sampleRate](std::int32_t ms) noexcept -> std::int32_t {
+        return static_cast<std::int32_t>(
+            (static_cast<std::int64_t>(ms) * static_cast<std::int64_t>(sampleRate)) / 1000LL);
+    };
+
+    MasterRule0Params target = g_masterRuleVanilla;
+    switch (preset) {
+        case MasterRulePreset::Vanilla:
+            target = g_masterRuleVanilla;
+            break;
+        case MasterRulePreset::BoostOnImmediate:
+            target.srcTransTime = 750;
+            target.srcFadeCurve = 7U;
+            target.srcFadeOffset = msToSamples(750);
+            target.srcFlags = 0x20U;
+            target.dstTransTime = 0;
+            target.dstFadeCurve = 1U;
+            target.dstFadeOffset = 0;
+            target.dstFlags = 0x40U;
+            break;
+        case MasterRulePreset::BoostOnBeatSync:
+            target.srcTransTime = 750;
+            target.srcFadeCurve = 7U;
+            target.srcFadeOffset = msToSamples(750);
+            target.srcFlags = 0x23U;
+            target.dstTransTime = 0;
+            target.dstFadeCurve = 1U;
+            target.dstFadeOffset = 0;
+            target.dstFlags = 0x40U;
+            break;
+        case MasterRulePreset::BoostOffSmooth:
+            target.srcTransTime = 1500;
+            target.srcFadeCurve = 7U;
+            target.srcFadeOffset = msToSamples(1500);
+            target.srcFlags = 0x23U;
+            target.dstTransTime = 400;
+            target.dstFadeCurve = 1U;
+            target.dstFadeOffset = 0;
+            target.dstFlags = 0x40U;
+            break;
+        case MasterRulePreset::YieldFast:
+            target.srcTransTime = 400;
+            target.srcFadeCurve = 7U;
+            target.srcFadeOffset = msToSamples(400);
+            target.srcFlags = 0x00U;
+            target.dstTransTime = 0;
+            target.dstFadeCurve = 4U;
+            target.dstFadeOffset = 0;
+            target.dstFlags = 0x40U;
+            break;
+    }
+
+    if (!WriteMasterRule0ParamsSeh(r0, target)) {
+        return false;
+    }
+    if (g_masterRuleCurrent != preset) {
+        g_masterRuleCurrent = preset;
+        wchar_t line[256]{};
+        swprintf_s(line,
+                   L"[music] tuned Wwise MASTER Rule[0] -> %s (OUT %dms/c%u/fl=0x%X, IN %dms/c%u/fl=0x%X)",
+                   MasterRulePresetName(preset),
+                   target.srcTransTime, target.srcFadeCurve, target.srcFlags,
+                   target.dstTransTime, target.dstFadeCurve, target.dstFlags);
+        LogLine(line);
+    }
+    return true;
+}
+
+void PublishCustomAudioStopIpc(std::uint32_t fadeMs) noexcept {
+    std::lock_guard lock(g_musicIpcMutex);
+    if (g_musicIpc != nullptr) {
+        g_musicIpc->customFadeMs = fadeMs;
+        g_musicIpc->customActive = 0U;
+    }
+}
+
+void PublishCustomAudioPlayIpc(const CustomMusicTrack& tr, std::uint32_t fadeMs) noexcept {
+    std::lock_guard lock(g_musicIpcMutex);
+    if (g_musicIpc == nullptr) {
+        return;
+    }
+    strncpy_s(g_musicIpc->customFileUtf8, sizeof(g_musicIpc->customFileUtf8),
+              tr.fileNameUtf8.c_str(), _TRUNCATE);
+    g_musicIpc->customStartSec = tr.startSec;
+    g_musicIpc->customLoopEnabled = tr.loopEnabled ? 1U : 0U;
+    g_musicIpc->customLoopEndSec = tr.loopEndSec;
+    g_musicIpc->customFadeMs = fadeMs;
+    g_musicIpc->customActive = 1U;
+    g_musicIpc->customPlaySeq = ++g_customPlaySeq;
+}
+
+void ApplyMusicAction(const MusicAction& action, std::size_t playlistSize) noexcept {
+    if (action.transition == MusicTransition::None) {
+        return;
+    }
+
+    if (action.transition == MusicTransition::CommitDeferredPreCombat) {
+        const std::uint32_t st =
+            TryInvokeAkSetState(g_trampolineAkSetState,
+                                wwise_music::kGroupMusicTitanStates,
+                                action.targetState);
+        wchar_t line[224]{};
+        swprintf_s(line,
+                   L"[music] pre_combat settled (>=3.5s) -> %s (0x%08X) [akSt=%u]",
+                   wwise_music::StateName(action.targetState), action.targetState, st);
+        LogLine(line);
+        return;
+    }
+
+    if (action.transition == MusicTransition::BoostExtended) {
+        wchar_t line[256]{};
+        swprintf_s(line,
+                   L"[music] BOOST EXTENDED: keeping %s / %s",
+                   wwise_music::SwitchName(action.targetSwitch),
+                   wwise_music::StateName(action.targetState));
+        LogLine(line);
+        return;
+    }
+
+    const std::uint64_t musObj = action.emitSwitch ? ResolveMusicGameObjectId() : 0ULL;
+    std::uint32_t akSt = 1U;
+    std::uint32_t akSw = 1U;
+
+    if (action.transition == MusicTransition::BoostOn) {
+        if (action.useCustomAudio) {
+            TuneWwiseMasterRule0(MasterRulePreset::BoostOnImmediate);
+            if (action.emitSwitch && action.targetSwitch != 0U) {
+                akSw = TryInvokeAkSetSwitch(g_trampolineAkSetSwitch,
+                                            wwise_music::kGroupMusicTitanSwitch,
+                                            action.targetSwitch, musObj);
+            }
+            if (action.emitState && action.targetState != 0U) {
+                akSt = TryInvokeAkSetState(g_trampolineAkSetState,
+                                           wwise_music::kGroupMusicTitanStates,
+                                           action.targetState);
+            }
+            PublishCustomAudioPlayIpc(action.customTrack, 300U);
+            wchar_t line[360]{};
+            swprintf_s(line,
+                       L"[music] CUSTOM TRACK ON: '%S' start=%.1fs loop=%d end=%.1fs (Wwise->silent akSt=%u)",
+                       action.customTrack.fileNameUtf8.c_str(),
+                       action.customTrack.startSec,
+                       action.customTrack.loopEnabled ? 1 : 0,
+                       action.customTrack.loopEndSec,
+                       akSt);
+            LogLine(line);
+            return;
+        }
+
+        if (action.stopCustomAudio) {
+            PublishCustomAudioStopIpc(400U);
+        }
+        if (action.emitSwitch) {
+            const bool fromAmbient =
+                (action.previousState == 0U ||
+                 action.previousState == wwise_music::kStateMainAmbient ||
+                 action.previousState == wwise_music::kStateSecretAmbient ||
+                 action.previousState == wwise_music::kStateMainPreCombat);
+            TuneWwiseMasterRule0(fromAmbient ? MasterRulePreset::BoostOnImmediate
+                                             : MasterRulePreset::BoostOnBeatSync);
+        }
+        if (action.emitState && action.targetState != 0U) {
+            akSt = TryInvokeAkSetState(g_trampolineAkSetState,
+                                       wwise_music::kGroupMusicTitanStates,
+                                       action.targetState);
+        }
+        if (action.emitSwitch && action.targetSwitch != 0U) {
+            akSw = TryInvokeAkSetSwitch(g_trampolineAkSetSwitch,
+                                        wwise_music::kGroupMusicTitanSwitch,
+                                        action.targetSwitch, musObj);
+        }
+        wchar_t line[320]{};
+        swprintf_s(line,
+                   L"[music] BOOST ON%s: %s/%s -> %s (0x%08X) / %s (0x%08X) [pl=%llu akSt=%u akSw=%u]",
+                   action.emitSwitch ? L" (playlist)" : (action.emitState ? L"" : L" (hold)"),
+                   wwise_music::SwitchName(action.previousSwitch),
+                   wwise_music::StateName(action.previousState),
+                   wwise_music::SwitchName(action.targetSwitch), action.targetSwitch,
+                   wwise_music::StateName(action.targetState), action.targetState,
+                   static_cast<unsigned long long>(playlistSize), akSt, akSw);
+        LogLine(line);
+    } else if (action.transition == MusicTransition::BoostOff) {
+        if (action.stopCustomAudio) {
+            PublishCustomAudioStopIpc(800U);
+        }
+        if (action.emitSwitch || action.stopCustomAudio) {
+            TuneWwiseMasterRule0(MasterRulePreset::BoostOffSmooth);
+        }
+        if (action.emitSwitch && action.targetSwitch != 0U) {
+            akSw = TryInvokeAkSetSwitch(g_trampolineAkSetSwitch,
+                                        wwise_music::kGroupMusicTitanSwitch,
+                                        action.targetSwitch, musObj);
+        }
+        if (action.emitState && action.targetState != 0U) {
+            akSt = TryInvokeAkSetState(g_trampolineAkSetState,
+                                       wwise_music::kGroupMusicTitanStates,
+                                       action.targetState);
+        }
+        wchar_t line[320]{};
+        swprintf_s(line,
+                   L"[music] BOOST OFF%s: restored %s / %s [stopCustom=%u akSw=%u akSt=%u]",
+                   (action.emitSwitch || action.emitState) ? L"" : L" (no-emit)",
+                   wwise_music::SwitchName(action.targetSwitch),
+                   wwise_music::StateName(action.targetState),
+                   action.stopCustomAudio ? 1U : 0U, akSw, akSt);
+        LogLine(line);
+    } else if (action.transition == MusicTransition::DeathOrReloadStop) {
+        if (action.stopCustomAudio) {
+            PublishCustomAudioStopIpc(350U);
+        }
+        if (action.emitSwitch && action.targetSwitch != 0U) {
+            TuneWwiseMasterRule0(MasterRulePreset::YieldFast);
+            akSw = TryInvokeAkSetSwitch(g_trampolineAkSetSwitch,
+                                        wwise_music::kGroupMusicTitanSwitch,
+                                        action.targetSwitch, musObj);
+        } else {
+            TuneWwiseMasterRule0(MasterRulePreset::Vanilla);
+        }
+        wchar_t line[256]{};
+        swprintf_s(line,
+                   L"[music] DEATH/RELOAD STOP: stopCustom=%u switch=%s akSw=%u",
+                   action.stopCustomAudio ? 1U : 0U,
+                   wwise_music::SwitchName(action.targetSwitch), akSw);
+        LogLine(line);
+    }
+}
+
+void SyncDynamicMusic(bool wantSupercharge) noexcept {
+    if (g_rocolaPreviewCustomActive.load(std::memory_order_relaxed) ||
+        g_rocolaPreviewOfficialActive.load(std::memory_order_relaxed)) {
+        return;
+    }
+    const std::uint64_t nowMs = static_cast<std::uint64_t>(GetTickCount64());
+    const bool encActive = g_activeEncounterRunning.load(std::memory_order_relaxed);
+    const RocolaConfig cfg = SharedRocolaConfig().Snapshot();
+
+    g_music.SetBoostHoldMs(static_cast<std::uint64_t>(std::clamp(cfg.superchargeHoldSec, 5, 300)) * 1000ULL);
+    g_music.SetShuffleEnabled(cfg.shuffleSupercharge);
+
+    if (!cfg.musicEnabled) {
+        const MusicAction stopAct = g_music.ForceStop();
+        if (stopAct.transition != MusicTransition::None) {
+            ApplyMusicAction(stopAct, 0U);
+        }
+        const MusicAction preCombatAct = g_music.PollDeferredPreCombat(nowMs, encActive);
+        if (preCombatAct.transition != MusicTransition::None) {
+            ApplyMusicAction(preCombatAct, 0U);
+        }
+        return;
+    }
+
+    const bool dlc1Owned = g_dlc1Available.load(std::memory_order_relaxed);
+    std::vector<MusicPlaylistChoice> superchargePl;
+    if (wantSupercharge) {
+        superchargePl = SharedRocolaConfig().BuildSuperchargePlaylist(dlc1Owned, g_musicFolderPath);
+    }
+    std::vector<MusicPlaylistChoice> combatPl;
+    if (cfg.combatOverrideEnabled) {
+        combatPl = SharedRocolaConfig().BuildCombatPlaylist(dlc1Owned, g_musicFolderPath);
+    }
+
+    const MusicAction action = g_music.Sync(
+        wantSupercharge, nowMs, superchargePl,
+        cfg.combatOverrideEnabled && !combatPl.empty(), combatPl, encActive);
+    ApplyMusicAction(action, superchargePl.size());
+
+    if (!g_music.IsBoostActive()) {
+        const MusicAction preCombatAct = g_music.PollDeferredPreCombat(nowMs, encActive);
+        if (preCombatAct.transition != MusicTransition::None) {
+            ApplyMusicAction(preCombatAct, 0U);
+        }
+    }
+}
+
+void ForceStopDynamicMusic() noexcept {
+    const MusicAction action = g_music.ForceStop();
+    ApplyMusicAction(action, 0U);
+}
+
+void OnDeathOrReloadDynamicMusic(const wchar_t* reason, bool restoreVanillaRuleIfIdle) noexcept {
+    const MusicAction action = g_music.OnDeathOrReload();
+    if (action.transition != MusicTransition::None) {
+        ApplyMusicAction(action, 0U);
+    } else if (restoreVanillaRuleIfIdle) {
+        PublishCustomAudioStopIpc(350U);
+        TuneWwiseMasterRule0(MasterRulePreset::Vanilla);
+    }
+    if (reason != nullptr && action.transition != MusicTransition::None) {
+        wchar_t line[192]{};
+        swprintf_s(line, L"[music] death/reload stop reason=%s", reason);
+        LogLine(line);
+    }
+}
+
+void ResetHellwalkerChargeOnDeathOrReload(const wchar_t* reason) noexcept {
+    bool hadCharge = false;
+    {
+        std::lock_guard lock(g_scoreMutex);
+        hadCharge = (g_scorePoints > 0.0 || g_superchargedLatch);
+        g_scorePoints = 0.0;
+        g_superchargedLatch = false;
+        g_spearBurstKind = SpearAttackKind::None;
+        g_spearBurstExpiresMs = 0ULL;
+        g_spearBurstIncludesStabFollowups = false;
+        g_spearBurstBoostedEntities.clear();
+    }
+    if (hadCharge && reason != nullptr) {
+        wchar_t line[192]{};
+        swprintf_s(line, L"[score] reset Hellwalker charge on %s", reason);
+        LogLine(line);
+    }
+}
+
+void SeedMusicContextFromEngine(const std::string& mapName) noexcept {
+    if (g_musicGameObjectId.load(std::memory_order_relaxed) == 0ULL) {
+        ResolveMusicGameObjectId();
+    }
+    if (g_music.CurrentSwitch() == 0U && !mapName.empty()) {
+        const std::uint32_t inferred = wwise_music::InferSwitchFromMapName(mapName);
+        if (inferred != 0U && g_music.SeedTrackIfUnknown(inferred)) {
+            wchar_t line[256]{};
+            swprintf_s(line,
+                       L"[music] seeded track from mapName -> %s (0x%08X)",
+                       wwise_music::SwitchName(inferred), inferred);
+            LogLine(line);
+        }
+    }
+    if (g_music.GameDesiredState() == 0U) {
+        const std::uint32_t liveState = ProbeLiveWwiseMusicState();
+        if (liveState != 0U && g_music.SeedStateIfUnknown(liveState)) {
+            wchar_t line[256]{};
+            swprintf_s(line,
+                       L"[music] seeded live state from Wwise table -> %s (0x%08X) [track=%s]",
+                       wwise_music::StateName(liveState), liveState,
+                       wwise_music::SwitchName(g_music.CurrentSwitch()));
+            LogLine(line);
+        }
+    }
+}
+
 bool RefreshGameModeState() noexcept {
     const int gt = ReadCurrentGameType();
     const int st = ReadCurrentSubType();
@@ -1827,6 +2799,19 @@ bool RefreshGameModeState() noexcept {
     const bool isShell = IsShellMapName(mapName);
     const bool allowed = IsStoryModeGameType(gt) && IsPlayableStorySubType(st) && !isShell;
     g_storyModeActive.store(allowed, std::memory_order_relaxed);
+    if (allowed) {
+        SeedMusicContextFromEngine(mapName);
+    }
+    if (allowed && !mapName.empty()) {
+        std::lock_guard lock(g_purgaLogMutex);
+        if (mapName != g_lastObservedMapName) {
+            g_lastObservedMapName = mapName;
+            g_purgaObsSeen.clear();
+            g_purgaTwins.Clear();
+            g_worldGeneration.fetch_add(1ULL, std::memory_order_relaxed);
+            g_music.SetPlayerDead(false);
+        }
+    }
     const int prevGt = g_lastLoggedGameType.exchange(gt, std::memory_order_relaxed);
     const int prevSt = g_lastLoggedSubType.exchange(st, std::memory_order_relaxed);
     const int prevShell = g_lastLoggedShell.exchange(isShell ? 1 : 0, std::memory_order_relaxed);
@@ -1844,22 +2829,24 @@ bool RefreshGameModeState() noexcept {
             }
             {
                 std::lock_guard lock(g_purgaLogMutex);
-                if (mapName != g_lastObservedMapName) {
+                if (!mapName.empty() && mapName != g_lastObservedMapName) {
                     g_lastObservedMapName = mapName;
                     g_purgaObsSeen.clear();
+                    g_purgaTwins.Clear();
+                    g_worldGeneration.fetch_add(1ULL, std::memory_order_relaxed);
+                    g_music.SetPlayerDead(false);
                 }
             }
         } else {
             SyncSpearReticleColor(false);
             SyncShieldSawReticleColor(false);
+            g_activeEncounterRunning.store(false, std::memory_order_relaxed);
+            OnDeathOrReloadDynamicMusic(L"mode_leave", true);
+            g_music.SetPlayerDead(false);
+            g_worldGeneration.fetch_add(1ULL, std::memory_order_relaxed);
+            g_purgaTwins.Clear();
             g_burn.StopAll();
-            {
-                std::lock_guard lock(g_scoreMutex);
-                g_spearBurstKind = SpearAttackKind::None;
-                g_spearBurstExpiresMs = 0ULL;
-                g_spearBurstIncludesStabFollowups = false;
-                g_spearBurstBoostedEntities.clear();
-            }
+            ResetHellwalkerChargeOnDeathOrReload(L"mode_leave");
             g_cachedLocalSlayer.store(nullptr, std::memory_order_relaxed);
             {
                 std::lock_guard lock(g_burnVfxMutex);
@@ -1989,6 +2976,36 @@ bool IsAiDead(void* aiEntity, float* outHealth) {
         return true;
     }
     return false;
+}
+
+bool IsTwinAliveLive(void* aiEntity) noexcept {
+    if (aiEntity == nullptr) {
+        return false;
+    }
+    const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    if (moduleBase == 0) {
+        return false;
+    }
+    std::uintptr_t vtable = 0;
+    if (!SafeRead(aiEntity, &vtable, sizeof(vtable)) || !IsExeCodeAddress(moduleBase, vtable)) {
+        return false;
+    }
+    float hp = 0.0F;
+    float maxHp = 0.0F;
+    if (!SafeRead(static_cast<const char*>(aiEntity) + BurnEngine::kHealthFieldOffset,
+                  &hp, sizeof(hp)) ||
+        !SafeRead(static_cast<const char*>(aiEntity) + BurnEngine::kMaxHealthFieldOffset,
+                  &maxHp, sizeof(maxHp))) {
+        return false;
+    }
+    if (!std::isfinite(hp) || !std::isfinite(maxHp) || hp <= 0.0F || maxHp <= 0.0F) {
+        return false;
+    }
+    bool dead = false;
+    if (TryCallVtableBool(aiEntity, kAiIsDeadVtableOffset, &dead) && dead) {
+        return false;
+    }
+    return true;
 }
 
 // POD-only SEH helper: invokes native Update 5 LogicFX burn status effect
@@ -3399,6 +4416,47 @@ void CreditDemonKill(double basePoints, int pct, const wchar_t* category) {
     }
 }
 
+void FlushPendingTwinForEntityOnGameThread(void* aiEntity, const wchar_t* reason);
+
+void HandlePurgaTwinDeathReplay(void* aiEntity) {
+    if (aiEntity == nullptr || !g_purgaModeActive.load(std::memory_order_relaxed)) {
+        return;
+    }
+    const PurgaTwinReplayActions replay = g_purgaTwins.OnAiDead(aiEntity, IsTwinAliveLive);
+    for (const auto& flag : replay.replayUserFlags) {
+        const bool ok = CallAeEncUserFlagSeh(g_trampolineAeEncUserFlag, aiEntity, flag.c_str());
+        wchar_t line[256]{};
+        swprintf_s(line,
+                   L"[purga-twin] replayed deferred userFlag '%S' on last twin 0x%p (ok=%d)",
+                   flag.c_str(), aiEntity, ok ? 1 : 0);
+        LogLine(line);
+    }
+    if (replay.replayKillAll && replay.killAll.valid) {
+        const bool ok = CallAeKillAllEncSeh(g_trampolineAeKillAllEnc, aiEntity,
+                                            replay.killAll.f0, replay.killAll.f1,
+                                            replay.killAll.f2, replay.killAll.flags);
+        wchar_t line[256]{};
+        swprintf_s(line,
+                   L"[purga-twin] replayed deferred ae_killAllAIInCurrentEncounter on last twin 0x%p (ok=%d)",
+                   aiEntity, ok ? 1 : 0);
+        LogLine(line);
+    }
+    if (replay.replayEssence && replay.essence.valid) {
+        const bool ok = CallPerkAddSeh(g_trampolinePerkAdd,
+                                       replay.essence.perkComp,
+                                       replay.essence.perkDecl,
+                                       replay.essence.arg3,
+                                       replay.essence.arg4,
+                                       replay.essence.arg5,
+                                       replay.essence.arg6);
+        wchar_t line[288]{};
+        swprintf_s(line,
+                   L"[purga-twin] replayed deferred Demonic Essence '%S' on last twin 0x%p (ok=%d)",
+                   replay.essence.perkName.c_str(), aiEntity, ok ? 1 : 0);
+        LogLine(line);
+    }
+}
+
 // idAI::ProcessDeferredDamageRecord(aiEntity*, damageRecord*) @ 0x00EEFC10 (sole caller 0x00F7DC48).
 using AiKilledFn = void(__fastcall*)(void* aiEntity, void* deathInfo);
 
@@ -3473,6 +4531,9 @@ void __fastcall SlotDetour_AIKilled(void* aiEntity, void* deathInfo) {
     if (bySlayer && category != nullptr && !duplicate) {
         CreditDemonKill(basePoints, pct, category);
     }
+
+    FlushPendingTwinForEntityOnGameThread(aiEntity, L"ai_killed");
+    HandlePurgaTwinDeathReplay(aiEntity);
 }
 
 // BroadcastNow(manager*, u64 systemId, u64 eventId, void* payload) — lightweight
@@ -3992,7 +5053,7 @@ bool CallApplyEmpoweredUpgradeSeh(std::uintptr_t moduleBase,
                                   void* encMgr,
                                   void* ai,
                                   std::int32_t empoweredType) noexcept {
-    if (moduleBase == 0 || encMgr == nullptr || ai == nullptr || empoweredType == 0) {
+    if (moduleBase == 0 || encMgr == nullptr || ai == nullptr || empoweredType < 0) {
         return false;
     }
     __try {
@@ -4002,6 +5063,147 @@ bool CallApplyEmpoweredUpgradeSeh(std::uintptr_t moduleBase,
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
+}
+
+bool CallSetChampionShieldSeh(std::uintptr_t moduleBase,
+                              void* encMgr,
+                              bool enable,
+                              void* ai) noexcept {
+    if (moduleBase == 0 || encMgr == nullptr || ai == nullptr) {
+        return false;
+    }
+    __try {
+        reinterpret_cast<SetChampionShieldFn>(moduleBase + kSetChampionShieldRva)(
+            encMgr, enable ? 1U : 0U, ai);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool CallGlobalEncCanSpawnAiSeh(std::uintptr_t moduleBase,
+                                void* globalEncMgr,
+                                std::int32_t count) noexcept {
+    if (moduleBase == 0 || globalEncMgr == nullptr || count <= 0) {
+        return false;
+    }
+    __try {
+        return reinterpret_cast<GlobalEncCanSpawnAiFn>(moduleBase + kGlobalEncCanSpawnAiRva)(
+                   globalEncMgr, count) != 0U;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+std::uint32_t GetEntityHandleSeh(void* entity) noexcept {
+    if (entity == nullptr) {
+        return 0U;
+    }
+    void* const* vtbl = nullptr;
+    if (!SafeRead(entity, &vtbl, sizeof(vtbl)) || vtbl == nullptr) {
+        return 0U;
+    }
+    using GetHandleFn = const std::uint32_t*(__fastcall*)(void* ent, std::uint32_t* outBuf);
+    GetHandleFn fn = nullptr;
+    if (!SafeRead(reinterpret_cast<const char*>(vtbl) + 0x48U, &fn, sizeof(fn)) || fn == nullptr) {
+        return 0U;
+    }
+    std::uint32_t tmp = 0U;
+    __try {
+        const std::uint32_t* res = fn(entity, &tmp);
+        return (res != nullptr) ? *res : tmp;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0U;
+    }
+}
+
+void* ResolveAiFromEntityIndexSeh(std::uintptr_t moduleBase, std::int32_t entityIndex) noexcept {
+    if (moduleBase == 0 || entityIndex < 0 || entityIndex > 0x3FFF) {
+        return nullptr;
+    }
+    void* mapInst = nullptr;
+    if (!SafeRead(reinterpret_cast<const void*>(moduleBase + kMapInstancePtrRva),
+                  &mapInst, sizeof(mapInst)) ||
+        mapInst == nullptr) {
+        return nullptr;
+    }
+    void* slotObj = nullptr;
+    if (!SafeRead(static_cast<const char*>(mapInst) + 0x1648U +
+                      static_cast<std::size_t>(entityIndex) * 8U,
+                  &slotObj, sizeof(slotObj)) ||
+        slotObj == nullptr) {
+        return nullptr;
+    }
+    using ResolveSlotFn = void*(__fastcall*)(void* slotObj);
+    using CastAiFn = void*(__fastcall*)(void* ent);
+    __try {
+        void* ent =
+            reinterpret_cast<ResolveSlotFn>(moduleBase + kResolveEntitySlotToEntityRva)(slotObj);
+        if (ent == nullptr) {
+            return nullptr;
+        }
+        return reinterpret_cast<CastAiFn>(moduleBase + kCastToIdAiRva)(ent);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+
+bool CallAtomicStrSetSeh(std::uintptr_t moduleBase, void* dstAtomicStr, const char* cstr) noexcept {
+    if (moduleBase == 0 || dstAtomicStr == nullptr || cstr == nullptr) {
+        return false;
+    }
+    using AtomicSetFn = const char**(__fastcall*)(const char** outAtomic, const char* s);
+    __try {
+        reinterpret_cast<AtomicSetFn>(moduleBase + kAtomicStrSetRva)(
+            static_cast<const char**>(dstAtomicStr), cstr);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool WriteUInt8Seh(void* addr, std::uint8_t val) noexcept {
+    if (addr == nullptr) {
+        return false;
+    }
+    __try {
+        *static_cast<std::uint8_t*>(addr) = val;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool WriteFloatSeh(void* addr, float val) noexcept {
+    if (addr == nullptr) {
+        return false;
+    }
+    __try {
+        *static_cast<float*>(addr) = val;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool IsNonZeroOrigin(const float pos[3]) noexcept {
+    return pos != nullptr &&
+           std::isfinite(pos[0]) && std::isfinite(pos[1]) && std::isfinite(pos[2]) &&
+           (pos[0] * pos[0] + pos[1] * pos[1] + pos[2] * pos[2]) > 1e-4F;
+}
+
+bool IsLocalPlayerAliveLive() noexcept {
+    void* slayer = g_cachedLocalSlayer.load(std::memory_order_relaxed);
+    if (slayer == nullptr) {
+        return true;
+    }
+    float hp = 1.0F;
+    if (SafeRead(static_cast<const char*>(slayer) + BurnEngine::kHealthFieldOffset,
+                 &hp, sizeof(hp)) &&
+        std::isfinite(hp)) {
+        return hp > 0.0F;
+    }
+    return true;
 }
 
 bool SwapTargetSpawnerInt32Seh(void* targetSpawner,
@@ -4068,30 +5270,49 @@ bool WriteCampaignDiffFieldSeh(void* cmd, std::int32_t value) noexcept {
     }
 }
 
+void RefreshPurgaRewardsIfStale() noexcept {
+    const ULONGLONG now = GetTickCount64();
+    const ULONGLONG last = g_lastRewardsReloadMs.load(std::memory_order_relaxed);
+    if (last != 0ULL && now - last < 1000ULL) {
+        return;
+    }
+    std::lock_guard reloadLock(g_rewardsReloadMutex);
+    const ULONGLONG cur = g_lastRewardsReloadMs.load(std::memory_order_relaxed);
+    if (cur == 0ULL || now - cur >= 1000ULL) {
+        g_purgaRewards.Load();
+        g_lastRewardsReloadMs.store(now, std::memory_order_relaxed);
+    }
+}
+
 void RefreshPurgaModeState(bool storyActive) {
     const int gt = g_lastLoggedGameType.load(std::memory_order_relaxed);
-    // Purga Mode is strictly scoped to vanilla story campaign (GAME_TYPE_CAMPAIGN).
+    // Purga & Juicio Final are strictly scoped to vanilla story campaign (GAME_TYPE_CAMPAIGN).
     const bool vanillaCampaignPlayable = storyActive && (gt == kGameTypeCampaign);
     const std::string activeSlot = ReadActiveSaveSlotName();
 
     if (vanillaCampaignPlayable && !activeSlot.empty()) {
-        bool appliedPurga = false;
-        if (g_purgaSlots.ConsumePendingIfApplicable(activeSlot, &appliedPurga)) {
+        PurgaTier appliedTier = PurgaTier::None;
+        if (g_purgaSlots.ConsumePendingTierIfApplicable(activeSlot, &appliedTier)) {
+            const wchar_t* tierName = (appliedTier == PurgaTier::JuicioFinal)
+                                          ? L"JUICIO_FINAL"
+                                          : ((appliedTier == PurgaTier::Purga) ? L"PURGA_ON" : L"OFF");
             wchar_t line[256]{};
             swprintf_s(line,
                        L"[purga] bound new campaign slot='%S' -> %s (saved to purga_slots.json)",
-                       activeSlot.c_str(), appliedPurga ? L"PURGA_ON" : L"PURGA_OFF");
+                       activeSlot.c_str(), tierName);
             LogLine(line);
         }
     }
 
-    const bool slotIsPurga = !activeSlot.empty()
-                                 ? g_purgaSlots.IsSlotPurga(activeSlot)
-                                 : g_purgaSlots.HasPendingNewGamePurga();
-    const bool activeNow = vanillaCampaignPlayable && slotIsPurga;
+    const PurgaTier slotTier = !activeSlot.empty()
+                                   ? g_purgaSlots.GetSlotTier(activeSlot)
+                                   : g_purgaSlots.PendingNewGameTier();
+    const PurgaTier effectiveTier = vanillaCampaignPlayable ? slotTier : PurgaTier::None;
+    const bool activeNow = (effectiveTier != PurgaTier::None);
     g_purgaModeActive.store(activeNow, std::memory_order_relaxed);
+    g_purgaTierActive.store(static_cast<std::uint8_t>(effectiveTier), std::memory_order_relaxed);
 
-    const int activeInt = activeNow ? 1 : 0;
+    const int activeInt = static_cast<int>(effectiveTier);
     bool shouldLog = false;
     {
         std::lock_guard lock(g_purgaLogMutex);
@@ -4103,10 +5324,13 @@ void RefreshPurgaModeState(bool storyActive) {
         }
     }
     if (shouldLog) {
+        const wchar_t* stateLabel = (effectiveTier == PurgaTier::JuicioFinal)
+                                        ? L"JUICIO_FINAL_ACTIVE"
+                                        : ((effectiveTier == PurgaTier::Purga) ? L"PURGA_ACTIVE" : L"OFF");
         wchar_t line[256]{};
         swprintf_s(line,
                    L"[purga] state=%s slot='%S' gameType=%d vanillaCampaign=%d",
-                   activeNow ? L"PURGA_ACTIVE" : L"OFF",
+                   stateLabel,
                    activeSlot.empty() ? "(none)" : activeSlot.c_str(),
                    gt, vanillaCampaignPlayable ? 1 : 0);
         LogLine(line);
@@ -4124,11 +5348,43 @@ std::uint8_t __fastcall SlotDetour_CampaignSetDifficulty(void* cmd) {
         return original(cmd);
     }
 
+    if (diff == kDifficultyRocolaSentinel) {
+        const std::uint64_t reqSeq = g_rocolaOpenReqSeq.fetch_add(1ULL, std::memory_order_relaxed) + 1ULL;
+        {
+            std::lock_guard lock(g_musicIpcMutex);
+            if (g_musicIpc != nullptr) {
+                g_musicIpc->rocolaOpenReqSeq = reqSeq;
+            }
+        }
+        LogLine(L"[rocola] Extras -> Rocola activated; opening Rocola UI.");
+        return 1U;
+    }
+
     const std::string activeSlot = ReadActiveSaveSlotName();
-    if (diff == kDifficultyPurgaSentinel) {
-        g_purgaSlots.SetPendingNewGamePurga(true);
+    if (diff == kDifficultyJuicioFinalSentinel) {
+        g_purgaSlots.SetPendingNewGameTier(PurgaTier::JuicioFinal);
         if (!activeSlot.empty()) {
-            g_purgaSlots.SetSlotPurga(activeSlot, true);
+            g_purgaSlots.SetSlotTier(activeSlot, PurgaTier::JuicioFinal);
+        }
+        {
+            wchar_t line[256]{};
+            swprintf_s(line,
+                       L"[purga] difficulty selected: JUICIO FINAL (DIFFICULTY_MAX=7 -> Ultra-Nightmare=5), slot='%S'",
+                       activeSlot.empty() ? "(pending)" : activeSlot.c_str());
+            LogLine(line);
+        }
+        // Forward to the engine as vanilla DIFFICULTY_ULTRA_NIGHTMARE (5) so permadeath
+        // and save deletion work natively while staying <= 6 in RunImpl, then restore 7.
+        WriteCampaignDiffFieldSeh(cmd, kDifficultyUltraNightmare);
+        const std::uint8_t result = original(cmd);
+        WriteCampaignDiffFieldSeh(cmd, kDifficultyJuicioFinalSentinel);
+        return result;
+    }
+
+    if (diff == kDifficultyPurgaSentinel) {
+        g_purgaSlots.SetPendingNewGameTier(PurgaTier::Purga);
+        if (!activeSlot.empty()) {
+            g_purgaSlots.SetSlotTier(activeSlot, PurgaTier::Purga);
         }
         {
             wchar_t line[256]{};
@@ -4146,9 +5402,9 @@ std::uint8_t __fastcall SlotDetour_CampaignSetDifficulty(void* cmd) {
     }
 
     if (diff >= 0 && diff <= 5) {
-        g_purgaSlots.SetPendingNewGamePurga(false);
+        g_purgaSlots.SetPendingNewGameTier(PurgaTier::None);
         if (!activeSlot.empty()) {
-            g_purgaSlots.SetSlotPurga(activeSlot, false);
+            g_purgaSlots.SetSlotTier(activeSlot, PurgaTier::None);
         }
         wchar_t line[256]{};
         swprintf_s(line,
@@ -4157,6 +5413,1267 @@ std::uint8_t __fastcall SlotDetour_CampaignSetDifficulty(void* cmd) {
         LogLine(line);
     }
     return original(cmd);
+}
+
+using HasWarehouseItemFn = std::uint8_t(__fastcall*)(void* warehouse, const void* itemDecl);
+using CollectibleListFn = const IdTechCollectibleList*(__fastcall*)(void* mgr,
+                                                                    std::int32_t category,
+                                                                    std::uint8_t acquiredOnly);
+using CollectiblePopulateFn = void(__fastcall*)(void* mgr);
+using ApplyCosmeticSkinDataFn = void(__fastcall*)(void* entity,
+                                                  const void* skinData,
+                                                  const void* gameItem,
+                                                  std::uint8_t skipFX);
+using FxAllocHandleFn = std::uint64_t*(__fastcall*)(void* fxMgr, std::uint64_t* outHandle);
+using EquippedSerializeFn = void(__fastcall*)(void* equippedMgr, void* serializer);
+using CVarSetStringFn = std::uint8_t(__fastcall*)(void* cvar, const char* value, std::uint8_t force);
+using CampaignCompleteFn = void(__fastcall*)(void* widget);
+using SetCosmeticSkinFxFn = void(__fastcall*)(void* entity, const void* fxDecl);
+using FxSetupFn = void(__fastcall*)(void* fxMgr, void* setupParms);
+using FxParticleActionFn = void(__fastcall*)(void* action,
+                                             const void* declAction,
+                                             void* fxMgr,
+                                             void* arg4,
+                                             void* arg5);
+using FxStartLightFn = void(__fastcall*)(void* action, const void* declAction, void* fxMgr);
+using FxUpdateLightFn = void(__fastcall*)(void* action, const void* declAction, void* fxMgr, float frac);
+using AssignEntityPtrFn = void(__fastcall*)(void* managedPtr, void* entity);
+using RenderModelSetVisScopeFn = void(__fastcall*)(void* renderModel, std::uint8_t enable, std::uint8_t scopeMask);
+
+std::mutex g_customSkinsPreloadMutex;
+std::atomic<bool> g_customSkinsPreloadedBothValid{false};
+std::atomic<std::uint32_t> g_customSkinsPreloadTriedTriggers{0U};
+void* g_preloadedCustomSkinDecls[2] = {nullptr, nullptr};
+
+struct CustomSkinDiag {
+    void* decl = nullptr;
+    void* obj = nullptr;
+    std::int32_t cat = -1;
+    void* disp = nullptr;
+    void* wh = nullptr;
+    std::uint64_t whResId = 0ULL;
+    void* gi = nullptr;
+    std::int32_t skinType = -1;
+    void* cineFx = nullptr;
+    std::int32_t cineFxEvents = -1;
+    std::int32_t cineFxRtStages = -1;
+    std::uint64_t cineFxStagePtr0 = 0ULL;
+    void* shieldFx = nullptr;
+    std::int32_t shieldFxEvents = -1;
+    std::int32_t shieldFxRtStages = -1;
+    std::uint64_t shieldFxStagePtr0 = 0ULL;
+    void* fpFx = nullptr;
+    void* tpFx = nullptr;
+    std::uint32_t reloadMask = 0U;
+    bool valid = false;
+};
+
+struct CustomSkinsPreloadBatch {
+    CustomSkinDiag skins[2]{};
+    std::int32_t prevProd = -1;
+    bool toggledContainerFs = false;
+    bool exceptionCaught = false;
+};
+
+// Reads idDeclParticle::rtStages.num (+0x190) and optionally rtStages[0].stagePtr
+// from the first FX_PARTICLE action inside an idDeclFX (action indexing mirrors
+// idDeclFX::GetAction @ 0x01BB5E10: indexList @ +0xC0, negBase @ +0x80,
+// posBase @ +0xA8, stride 0x6A0, type @ +0x14 == 1, declPrt @ +0x220).
+std::int32_t ReadFirstParticleRtStages(void* declFx,
+                                       std::int32_t eventCount,
+                                       std::uint64_t* outStagePtr0 = nullptr) noexcept {
+    if (outStagePtr0 != nullptr) {
+        *outStagePtr0 = 0ULL;
+    }
+    if (declFx == nullptr || eventCount <= 0) {
+        return -1;
+    }
+    const char* fxBase = static_cast<const char*>(declFx);
+    const std::int32_t* indexList = nullptr;
+    const char* negBase = nullptr;
+    const char* posBase = nullptr;
+    if (!SafeRead(fxBase + 0xC0, &indexList, sizeof(indexList)) || indexList == nullptr) {
+        return -1;
+    }
+    SafeRead(fxBase + 0x80, &negBase, sizeof(negBase));
+    SafeRead(fxBase + 0xA8, &posBase, sizeof(posBase));
+
+    const std::int32_t limit = (eventCount < 256) ? eventCount : 256;
+    for (std::int32_t i = 0; i < limit; ++i) {
+        std::int32_t rawIdx = 0;
+        if (!SafeRead(&indexList[i], &rawIdx, sizeof(rawIdx))) {
+            break;
+        }
+        const char* actionBase = nullptr;
+        std::int64_t slotIdx = 0;
+        if (rawIdx < 0) {
+            actionBase = negBase;
+            slotIdx = static_cast<std::int64_t>(~rawIdx);
+        } else {
+            actionBase = posBase;
+            slotIdx = static_cast<std::int64_t>(rawIdx);
+        }
+        if (actionBase == nullptr || slotIdx < 0 || slotIdx >= 256) {
+            continue;
+        }
+        const char* actionPtr = actionBase + slotIdx * 0x6A0LL;
+        std::int32_t actionType = 0;
+        if (!SafeRead(actionPtr + 0x14, &actionType, sizeof(actionType)) || actionType != 1) {
+            continue;
+        }
+        void* declPrt = nullptr;
+        if (SafeRead(actionPtr + 0x220, &declPrt, sizeof(declPrt)) && declPrt != nullptr) {
+            std::int32_t rtStages = -1;
+            if (SafeRead(static_cast<const char*>(declPrt) + 0x190, &rtStages, sizeof(rtStages))) {
+                if (outStagePtr0 != nullptr && rtStages > 0 && rtStages <= 64) {
+                    std::uintptr_t rtList = 0U;
+                    if (SafeRead(static_cast<const char*>(declPrt) + 0x188, &rtList, sizeof(rtList)) &&
+                        rtList != 0U) {
+                        SafeRead(reinterpret_cast<const void*>(rtList), outStagePtr0, sizeof(*outStagePtr0));
+                    }
+                }
+                return rtStages;
+            }
+            return -1;
+        }
+    }
+    return -1;
+}
+
+// Belt-and-suspenders runtime sanitizer: walks an idDeclFX's events and replaces
+// any 0xDEADBEEFDEADBEEF poison rtStages[i].stagePtr with nullptr so native
+// `test rcx, rcx; je` guards in idFXManager (0x142C6FB13 / 0x142C70253) skip
+// cleanly even if an idDeclParticle was parsed without the PostParse binary patch.
+int SanitizeFxDeclParticleRtStages(const void* fxDecl) noexcept {
+    constexpr std::uint64_t kDeadBeefPoison = 0xDEADBEEFDEADBEEFULL;
+    if (fxDecl == nullptr) {
+        return 0;
+    }
+    int sanitized = 0;
+    __try {
+        const auto* fxBase = static_cast<const char*>(fxDecl);
+        const std::int32_t eventCount = *reinterpret_cast<const std::int32_t*>(fxBase + 0xC8);
+        if (eventCount <= 0) {
+            return 0;
+        }
+        const auto* indexList = *reinterpret_cast<const std::int32_t* const*>(fxBase + 0xC0);
+        if (indexList == nullptr) {
+            return 0;
+        }
+        const char* negBase = *reinterpret_cast<const char* const*>(fxBase + 0x80);
+        const char* posBase = *reinterpret_cast<const char* const*>(fxBase + 0xA8);
+
+        const std::int32_t limit = (eventCount < 256) ? eventCount : 256;
+        for (std::int32_t i = 0; i < limit; ++i) {
+            const std::int32_t rawIdx = indexList[i];
+            const char* actionBase = nullptr;
+            std::int64_t slotIdx = 0;
+            if (rawIdx < 0) {
+                actionBase = negBase;
+                slotIdx = static_cast<std::int64_t>(~rawIdx);
+            } else {
+                actionBase = posBase;
+                slotIdx = static_cast<std::int64_t>(rawIdx);
+            }
+            if (actionBase == nullptr || slotIdx < 0 || slotIdx >= 256) {
+                continue;
+            }
+            const char* act = actionBase + slotIdx * 0x6A0LL;
+            const std::int32_t actType = *reinterpret_cast<const std::int32_t*>(act + 0x14);
+            if (actType != 1) { // FX_PARTICLE
+                continue;
+            }
+            void* declPrt = *reinterpret_cast<void* const*>(act + 0x220);
+            if (declPrt == nullptr) {
+                continue;
+            }
+            const auto* prtBase = static_cast<const char*>(declPrt);
+            const std::int32_t n = *reinterpret_cast<const std::int32_t*>(prtBase + 0x190);
+            if (n <= 0 || n > 64) {
+                continue;
+            }
+            const std::uintptr_t list = *reinterpret_cast<const std::uintptr_t*>(prtBase + 0x188);
+            if (list == 0U) {
+                continue;
+            }
+            for (std::int32_t j = 0; j < n; ++j) {
+                auto* stagePtrSlot = reinterpret_cast<std::uint64_t*>(
+                    list + static_cast<std::size_t>(j) * 0x20U);
+                if (*stagePtrSlot == kDeadBeefPoison) {
+                    *stagePtrSlot = 0ULL;
+                    ++sanitized;
+                }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return sanitized;
+}
+
+void ReadCustomSkinDiagFields(void* collDecl, CustomSkinDiag* d) noexcept {
+    constexpr std::int32_t kExpectedCategory = 7; // COLLECTIBLE_TYPE_SLAYER_SKIN
+    if (d == nullptr) {
+        return;
+    }
+    d->decl = collDecl;
+    d->obj = nullptr;
+    d->cat = -1;
+    d->disp = nullptr;
+    d->wh = nullptr;
+    d->whResId = 0ULL;
+    d->gi = nullptr;
+    d->skinType = -1;
+    d->cineFx = nullptr;
+    d->cineFxEvents = -1;
+    d->cineFxRtStages = -1;
+    d->cineFxStagePtr0 = 0ULL;
+    d->shieldFx = nullptr;
+    d->shieldFxEvents = -1;
+    d->shieldFxRtStages = -1;
+    d->shieldFxStagePtr0 = 0ULL;
+    d->fpFx = nullptr;
+    d->tpFx = nullptr;
+    d->valid = false;
+
+    if (collDecl != nullptr) {
+        SafeRead(static_cast<const char*>(collDecl) + 0x98, &d->obj, sizeof(d->obj));
+    }
+    if (d->obj != nullptr) {
+        SafeRead(static_cast<const char*>(d->obj) + 0x40, &d->cat, sizeof(d->cat));
+        SafeRead(static_cast<const char*>(d->obj) + 0x50, &d->disp, sizeof(d->disp));
+        SafeRead(static_cast<const char*>(d->obj) + 0x128, &d->wh, sizeof(d->wh));
+    }
+    if (d->wh != nullptr) {
+        SafeRead(static_cast<const char*>(d->wh) + 0x20, &d->whResId, sizeof(d->whResId));
+        SafeRead(static_cast<const char*>(d->wh) + 0x100, &d->gi, sizeof(d->gi));
+    }
+    if (d->gi != nullptr) {
+        SafeRead(static_cast<const char*>(d->gi) + 0x90, &d->skinType, sizeof(d->skinType));
+        SafeRead(static_cast<const char*>(d->gi) + 0x140, &d->tpFx, sizeof(d->tpFx));
+        SafeRead(static_cast<const char*>(d->gi) + 0x1B0, &d->fpFx, sizeof(d->fpFx));
+        SafeRead(static_cast<const char*>(d->gi) + 0x290, &d->cineFx, sizeof(d->cineFx));
+        SafeRead(static_cast<const char*>(d->gi) + 0xC60, &d->shieldFx, sizeof(d->shieldFx));
+        if (d->cineFx != nullptr) {
+            SafeRead(static_cast<const char*>(d->cineFx) + 0xC8, &d->cineFxEvents, sizeof(d->cineFxEvents));
+            d->cineFxRtStages = ReadFirstParticleRtStages(d->cineFx, d->cineFxEvents, &d->cineFxStagePtr0);
+        }
+        if (d->shieldFx != nullptr) {
+            SafeRead(static_cast<const char*>(d->shieldFx) + 0xC8, &d->shieldFxEvents, sizeof(d->shieldFxEvents));
+            d->shieldFxRtStages = ReadFirstParticleRtStages(d->shieldFx, d->shieldFxEvents, &d->shieldFxStagePtr0);
+        }
+    }
+    d->valid = (d->decl != nullptr && d->obj != nullptr && d->cat == kExpectedCategory &&
+                d->disp != nullptr && d->wh != nullptr && d->gi != nullptr && d->skinType == 0);
+}
+
+void PreloadCustomSlayerSkinsSeh(std::uintptr_t moduleBase,
+                                 CustomSkinsPreloadBatch* out) noexcept {
+    if (moduleBase == 0 || out == nullptr) {
+        return;
+    }
+    using HeapPushPopFn = void(__fastcall*)(void* heapMgr, std::int32_t heapIdx);
+    using GetProdFn = std::int32_t(__fastcall*)();
+    using SetProdFn = void(__fastcall*)(std::int32_t prod);
+    using RmIsEnabledFn = std::uint8_t(__fastcall*)(void* rm);
+    using RmToggleFn = void(__fastcall*)(void* rm);
+    using GetListFn = void*(__fastcall*)();
+    using FindDeclFn = void*(__fastcall*)(void* declList, const char* name, std::int32_t mode);
+    using ReloadWrapperFn = void(__fastcall*)(void* decl, std::uint8_t readFromContainer);
+
+    static constexpr const char* kWhNames[2] = {
+        "character_skin/doomslayer/doomslayer_skin_hellwalker",
+        "character_skin/doomslayer/doomslayer_skin_hellwalker_gold",
+    };
+    static constexpr const char* kCollNames[2] = {
+        "3d_models/skins/slayer/slayer_skin_hellwalker",
+        "3d_models/skins/slayer/slayer_skin_hellwalker_gold",
+    };
+
+    void* heapMgr = nullptr;
+    void** heapVtbl = nullptr;
+    bool heapPushed = false;
+    bool prodChanged = false;
+    std::int32_t prevProd = 0;
+    void* resMgr = nullptr;
+    void** resVtbl = nullptr;
+    bool enabledContainerFs = false;
+
+    __try {
+        // 1) Push Heap 0 so long-lived decls/materials/textures/FX allocate on persistent heap.
+        heapMgr = *reinterpret_cast<void**>(moduleBase + kHeapManagerPtrRva);
+        if (heapMgr != nullptr) {
+            heapVtbl = *reinterpret_cast<void***>(heapMgr);
+            if (heapVtbl != nullptr && heapVtbl[0x70 / sizeof(void*)] != nullptr) {
+                reinterpret_cast<HeapPushPopFn>(heapVtbl[0x70 / sizeof(void*)])(heapMgr, 0);
+                heapPushed = true;
+            }
+        }
+
+        // 2) Temporarily set ProductionMode = 2 so FindDecl/ReloadFromFile reads Atlan containers.
+        auto getProd = reinterpret_cast<GetProdFn>(moduleBase + kGetProductionRva);
+        auto setProd = reinterpret_cast<SetProdFn>(moduleBase + kSetProductionRva);
+        prevProd = getProd();
+        out->prevProd = prevProd;
+        if (prevProd != 2) {
+            setProd(2);
+            prodChanged = true;
+        }
+
+        // 3) Temporarily enable ContainerFS on idResourceManager if currently disabled.
+        resMgr = *reinterpret_cast<void**>(moduleBase + kResourceManagerPtrRva);
+        if (resMgr != nullptr) {
+            resVtbl = *reinterpret_cast<void***>(resMgr);
+            if (resVtbl != nullptr &&
+                resVtbl[0x60 / sizeof(void*)] != nullptr &&
+                resVtbl[0x50 / sizeof(void*)] != nullptr) {
+                const std::uint8_t isEnabled =
+                    reinterpret_cast<RmIsEnabledFn>(resVtbl[0x60 / sizeof(void*)])(resMgr);
+                if (isEnabled == 0U) {
+                    reinterpret_cast<RmToggleFn>(resVtbl[0x50 / sizeof(void*)])(resMgr);
+                    enabledContainerFs = true;
+                    out->toggledContainerFs = true;
+                }
+            }
+        }
+
+        auto findDecl = reinterpret_cast<FindDeclFn>(moduleBase + kFindDeclRva);
+        auto reloadDecl = reinterpret_cast<ReloadWrapperFn>(moduleBase + kDeclReloadFromFileWrapperRva);
+        void* whList = reinterpret_cast<GetListFn>(moduleBase + kGetDeclWarehouseItemListRva)();
+        void* collList = reinterpret_cast<GetListFn>(moduleBase + kGetDeclCollectiblesListRva)();
+
+        // Step 1: WarehouseItem FIRST -> loads idDeclWarehouseItem (+0x20 resourceId),
+        //         idDeclGameItem (+0x100), all 45 idMaterial2, 15 BC7 idImage,
+        //         cosmeticSkinFX idDeclFX* (full PostParse), and referenced idDeclParticle*s.
+        if (whList != nullptr) {
+            for (int i = 0; i < 2; ++i) {
+                void* wh = findDecl(whList, kWhNames[i], 0);
+                if (wh != nullptr) {
+                    void* gi = nullptr;
+                    SafeRead(static_cast<const char*>(wh) + 0x100, &gi, sizeof(gi));
+                    if (gi == nullptr) {
+                        reloadDecl(wh, 1U);
+                        out->skins[i].reloadMask |= 1U;
+                    }
+                }
+            }
+        }
+
+        // Step 2: Collectible SECOND -> inherits slayer_skin_default (cat=7),
+        //         loads localized displayName (+0x50), resolves __deferredload warehouseItem (+0x128).
+        if (collList != nullptr) {
+            for (int i = 0; i < 2; ++i) {
+                CustomSkinDiag& d = out->skins[i];
+                void* decl = findDecl(collList, kCollNames[i], 0);
+                ReadCustomSkinDiagFields(decl, &d);
+
+                // Resilience: if collectible existed as an incomplete default stub,
+                // reload it inside this same Heap 0 + Prod 2 + ContainerFS scope.
+                if (decl != nullptr && (d.obj == nullptr || d.disp == nullptr || d.wh == nullptr)) {
+                    reloadDecl(decl, 1U);
+                    d.reloadMask |= 2U;
+                    ReadCustomSkinDiagFields(decl, &d);
+                }
+                if (d.wh != nullptr && d.gi == nullptr) {
+                    reloadDecl(d.wh, 1U);
+                    d.reloadMask |= 4U;
+                    ReadCustomSkinDiagFields(decl, &d);
+                }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out->exceptionCaught = true;
+    }
+
+    // Always unwind ContainerFS, ProductionMode, and Heap 0 in reverse order.
+    __try {
+        if (enabledContainerFs && resMgr != nullptr && resVtbl != nullptr &&
+            resVtbl[0x58 / sizeof(void*)] != nullptr) {
+            reinterpret_cast<RmToggleFn>(resVtbl[0x58 / sizeof(void*)])(resMgr);
+        }
+        if (prodChanged) {
+            reinterpret_cast<SetProdFn>(moduleBase + kSetProductionRva)(prevProd);
+        }
+        if (heapPushed && heapMgr != nullptr && heapVtbl != nullptr &&
+            heapVtbl[0x78 / sizeof(void*)] != nullptr) {
+            reinterpret_cast<HeapPushPopFn>(heapVtbl[0x78 / sizeof(void*)])(heapMgr, 0);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out->exceptionCaught = true;
+    }
+}
+
+void EnsureCustomSlayerSkinsPreloaded(const char* triggerTag, std::uint32_t triggerBit) noexcept {
+    if (g_customSkinsPreloadedBothValid.load(std::memory_order_acquire)) {
+        return;
+    }
+    const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    if (moduleBase == 0) {
+        return;
+    }
+
+    std::lock_guard lock(g_customSkinsPreloadMutex);
+    if (g_customSkinsPreloadedBothValid.load(std::memory_order_relaxed)) {
+        return;
+    }
+    if (triggerBit != 0U &&
+        (g_customSkinsPreloadTriedTriggers.fetch_or(triggerBit, std::memory_order_relaxed) & triggerBit) != 0U) {
+        return;
+    }
+
+    CustomSkinsPreloadBatch batch{};
+    PreloadCustomSlayerSkinsSeh(moduleBase, &batch);
+
+    static constexpr const char* kCollNames[2] = {
+        "3d_models/skins/slayer/slayer_skin_hellwalker",
+        "3d_models/skins/slayer/slayer_skin_hellwalker_gold",
+    };
+    static std::atomic<std::uint32_t> s_loggedValidMask{0U};
+
+    for (int i = 0; i < 2; ++i) {
+        CustomSkinDiag& d = batch.skins[i];
+        int sanitizedCount = 0;
+        if (d.cineFx != nullptr) {
+            sanitizedCount += SanitizeFxDeclParticleRtStages(d.cineFx);
+        }
+        if (d.shieldFx != nullptr) {
+            sanitizedCount += SanitizeFxDeclParticleRtStages(d.shieldFx);
+        }
+        if (d.fpFx != nullptr) {
+            sanitizedCount += SanitizeFxDeclParticleRtStages(d.fpFx);
+        }
+        if (d.tpFx != nullptr) {
+            sanitizedCount += SanitizeFxDeclParticleRtStages(d.tpFx);
+        }
+        if (sanitizedCount > 0) {
+            if (d.cineFx != nullptr) {
+                d.cineFxRtStages = ReadFirstParticleRtStages(d.cineFx, d.cineFxEvents, &d.cineFxStagePtr0);
+            }
+            if (d.shieldFx != nullptr) {
+                d.shieldFxRtStages = ReadFirstParticleRtStages(d.shieldFx, d.shieldFxEvents, &d.shieldFxStagePtr0);
+            }
+        }
+        if (d.valid) {
+            g_preloadedCustomSkinDecls[i] = d.decl;
+        }
+        const std::uint32_t bit = (i == 0) ? 1U : 2U;
+        const bool shouldLog = !d.valid ||
+            ((s_loggedValidMask.fetch_or(bit, std::memory_order_relaxed) & bit) == 0U);
+        if (shouldLog) {
+            wchar_t line1[384]{};
+            swprintf_s(line1,
+                       L"[purga-skins] preload '%S' (%S p=%d fs=%d exc=%d rel=%u): "
+                       L"valid=%d decl=0x%llX obj=0x%llX cat=%d disp=0x%llX wh=0x%llX(res=0x%llX) gi=0x%llX skinType=%d",
+                       kCollNames[i],
+                       triggerTag != nullptr ? triggerTag : "unknown",
+                       batch.prevProd,
+                       batch.toggledContainerFs ? 1 : 0,
+                       batch.exceptionCaught ? 1 : 0,
+                       d.reloadMask,
+                       d.valid ? 1 : 0,
+                       static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(d.decl)),
+                       static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(d.obj)),
+                       d.cat,
+                       static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(d.disp)),
+                       static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(d.wh)),
+                       static_cast<unsigned long long>(d.whResId),
+                       static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(d.gi)),
+                       d.skinType);
+            LogLine(line1);
+
+            wchar_t line2[320]{};
+            swprintf_s(line2,
+                       L"[purga-skins] fx '%S': cineFx=0x%llX(ev=%d,rt=%d,sp0=0x%llX) shieldFx=0x%llX(ev=%d,rt=%d,sp0=0x%llX) fpFx=0x%llX tpFx=0x%llX san=%d",
+                       kCollNames[i],
+                       static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(d.cineFx)),
+                       d.cineFxEvents,
+                       d.cineFxRtStages,
+                       static_cast<unsigned long long>(d.cineFxStagePtr0),
+                       static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(d.shieldFx)),
+                       d.shieldFxEvents,
+                       d.shieldFxRtStages,
+                       static_cast<unsigned long long>(d.shieldFxStagePtr0),
+                       static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(d.fpFx)),
+                       static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(d.tpFx)),
+                       sanitizedCount);
+            LogLine(line2);
+        }
+    }
+
+    if (batch.skins[0].valid && batch.skins[1].valid) {
+        g_customSkinsPreloadedBothValid.store(true, std::memory_order_release);
+    }
+}
+
+void __fastcall SlotDetour_CollectibleManagerPopulate(void* mgr) {
+    auto original = reinterpret_cast<CollectiblePopulateFn>(g_trampolineCollPopulate);
+    EnsureCustomSlayerSkinsPreloaded("populate", 1U);
+    original(mgr);
+}
+
+void __fastcall SlotDetour_ApplyCosmeticSkinData(void* entity,
+                                                 const void* skinData,
+                                                 const void* gameItem,
+                                                 std::uint8_t skipFX) {
+    auto original = reinterpret_cast<ApplyCosmeticSkinDataFn>(g_trampolineApplyCosmeticSkin);
+    void* cosmeticSkinFx = nullptr;
+    if (skinData != nullptr &&
+        SafeRead(static_cast<const char*>(skinData) + 0x60, &cosmeticSkinFx, sizeof(cosmeticSkinFx)) &&
+        cosmeticSkinFx != nullptr) {
+        const int sanitized = SanitizeFxDeclParticleRtStages(cosmeticSkinFx);
+        if (sanitized > 0) {
+            static std::atomic<unsigned> s_loggedSanitize{0U};
+            if (s_loggedSanitize.fetch_add(1U, std::memory_order_relaxed) < 8U) {
+                wchar_t line[192]{};
+                swprintf_s(line,
+                           L"[purga-skins] sanitized %d poisoned rtStages in ApplyCosmeticSkinData fx=0x%llX",
+                           sanitized,
+                           static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(cosmeticSkinFx)));
+                LogLine(line);
+            }
+        }
+    }
+    if (skipFX != 0U && gameItem != nullptr &&
+        skinData == static_cast<const void*>(static_cast<const char*>(gameItem) + 0xC00)) {
+        if (cosmeticSkinFx != nullptr) {
+            skipFX = 0U;
+            static std::atomic<bool> s_loggedShieldFx{false};
+            if (!s_loggedShieldFx.exchange(true, std::memory_order_relaxed)) {
+                const std::wstring fxName = TryReadDeclName(cosmeticSkinFx);
+                wchar_t line[256]{};
+                swprintf_s(line,
+                           L"[purga-skins] enabled shield cosmeticSkinFX on entity=0x%llX fx=0x%llX('%ls')",
+                           static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(entity)),
+                           static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(cosmeticSkinFx)),
+                           fxName.empty() ? L"<null>" : fxName.c_str());
+                LogLine(line);
+            }
+        } else if (entity != nullptr) {
+            // When swapping off a skin with shield cosmeticSkinFX back to a vanilla skin
+            // (cosmeticSkinFX == nullptr), also clear skipFX if a shield FX handle is still
+            // active (fxComp = [entity + 0x570], fxHandle = [fxComp + 0xE68] != -1) so
+            // ApplyCosmeticSkinData runs native StopCosmeticSkinFX (0x0137AEB0).
+            void* fxComp = nullptr;
+            std::int64_t fxHandle = -1LL;
+            if (SafeRead(static_cast<const char*>(entity) + 0x570, &fxComp, sizeof(fxComp)) &&
+                fxComp != nullptr &&
+                SafeRead(static_cast<const char*>(fxComp) + 0xE68, &fxHandle, sizeof(fxHandle)) &&
+                fxHandle != -1LL) {
+                skipFX = 0U;
+                static std::atomic<bool> s_loggedShieldFxStop{false};
+                if (!s_loggedShieldFxStop.exchange(true, std::memory_order_relaxed)) {
+                    wchar_t line[224]{};
+                    swprintf_s(line,
+                               L"[purga-skins] stopping shield cosmeticSkinFX on entity=0x%llX handle=0x%llX",
+                               static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(entity)),
+                               static_cast<unsigned long long>(fxHandle));
+                    LogLine(line);
+                }
+            }
+        }
+    }
+    original(entity, skinData, gameItem, skipFX);
+}
+
+struct OldFxCvarSetResult {
+    bool verifiedName = false;
+    bool setStringOk = false;
+    bool directFallbackUsed = false;
+    bool exceptionCaught = false;
+    std::int32_t intValueAfter = -1;
+};
+
+void SetEnableOldFxManagerCvarSeh(std::uintptr_t moduleBase,
+                                  bool enable,
+                                  OldFxCvarSetResult* out) noexcept {
+    if (moduleBase == 0 || out == nullptr) {
+        return;
+    }
+    const std::int32_t targetInt = enable ? 1 : 0;
+    const float targetFloat = enable ? 1.0F : 0.0F;
+    auto* cvarAddr = reinterpret_cast<void*>(moduleBase + kCvarEnableOldFxManagerRva);
+
+    void* cvarData = nullptr;
+    if (!SafeRead(cvarAddr, &cvarData, sizeof(cvarData)) || cvarData == nullptr) {
+        return;
+    }
+
+    const char* namePtr = nullptr;
+    char nameBuf[32]{};
+    if (SafeRead(static_cast<const char*>(cvarData) + 0x28, &namePtr, sizeof(namePtr)) &&
+        namePtr != nullptr &&
+        SafeRead(namePtr, nameBuf, sizeof(nameBuf) - 1U)) {
+        nameBuf[sizeof(nameBuf) - 1U] = '\0';
+        out->verifiedName = (std::strcmp(nameBuf, "g_enableOldFxManager") == 0);
+    }
+    if (!out->verifiedName) {
+        return;
+    }
+
+    __try {
+        auto setString = reinterpret_cast<CVarSetStringFn>(moduleBase + kCVarSetStringRva);
+        setString(cvarAddr, enable ? "1" : "0", 1U);
+        out->setStringOk = true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out->exceptionCaught = true;
+    }
+
+    void* dataAfter = nullptr;
+    std::int32_t curInt = -1;
+    if (SafeRead(cvarAddr, &dataAfter, sizeof(dataAfter)) && dataAfter != nullptr) {
+        SafeRead(static_cast<const char*>(dataAfter) + 0x08, &curInt, sizeof(curInt));
+    }
+    if (curInt != targetInt && dataAfter != nullptr) {
+        __try {
+            *reinterpret_cast<std::int32_t*>(static_cast<char*>(dataAfter) + 0x08) = targetInt;
+            *reinterpret_cast<float*>(static_cast<char*>(dataAfter) + 0x0C) = targetFloat;
+            out->directFallbackUsed = true;
+            curInt = *reinterpret_cast<std::int32_t*>(static_cast<char*>(dataAfter) + 0x08);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            out->exceptionCaught = true;
+        }
+    }
+    out->intValueAfter = curInt;
+}
+
+std::uint64_t* __fastcall SlotDetour_FxAllocHandle(void* fxMgr, std::uint64_t* outHandle) {
+    const std::uintptr_t retAddr = reinterpret_cast<std::uintptr_t>(_ReturnAddress());
+    std::uintptr_t moduleBase = g_cachedModuleBase;
+    if (moduleBase == 0) {
+        moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    }
+    const std::uintptr_t callerRva = (moduleBase != 0 && retAddr >= moduleBase)
+        ? (retAddr - moduleBase)
+        : 0U;
+
+    std::uint32_t allowedBit = 0U;
+    const wchar_t* callerTag = nullptr;
+    if (callerRva == kCosmeticAllocCallerSetSkinFxRva) {
+        allowedBit = 1U;
+        callerTag = L"SetCosmeticSkinFX";
+    } else if (callerRva == kCosmeticAllocCallerHandsInitRva) {
+        allowedBit = 2U;
+        callerTag = L"Hands::InitCosmeticFX";
+    } else if (callerRva == kCosmeticAllocCallerFxCompInitRva) {
+        allowedBit = 4U;
+        callerTag = L"FxComp::CosmeticInit";
+    }
+
+    if (allowedBit == 0U) {
+        if (outHandle != nullptr) {
+            *outHandle = 0xFFFFFFFFFFFFFFFFULL;
+        }
+        return outHandle;
+    }
+
+    auto original = reinterpret_cast<FxAllocHandleFn>(g_trampolineFxAllocHandle);
+    if (original == nullptr) {
+        if (outHandle != nullptr) {
+            *outHandle = 0xFFFFFFFFFFFFFFFFULL;
+        }
+        return outHandle;
+    }
+
+    std::uint64_t* result = original(fxMgr, outHandle);
+    std::uint64_t handleVal = 0xFFFFFFFFFFFFFFFFULL;
+    if (result != nullptr) {
+        SafeRead(result, &handleVal, sizeof(handleVal));
+    }
+
+    static std::atomic<std::uint32_t> s_loggedGrantedMask{0U};
+    static std::atomic<std::uint32_t> s_loggedFailedMask{0U};
+    if (handleVal != 0xFFFFFFFFFFFFFFFFULL) {
+        if ((s_loggedGrantedMask.fetch_or(allowedBit, std::memory_order_relaxed) & allowedBit) == 0U) {
+            wchar_t line[256]{};
+            swprintf_s(line,
+                       L"[purga-skins] AllocHandle granted for cosmetic callerRva=0x%llX (%ls) handle=0x%llX",
+                       static_cast<unsigned long long>(callerRva),
+                       callerTag,
+                       static_cast<unsigned long long>(handleVal));
+            LogLine(line);
+        }
+    } else if ((s_loggedFailedMask.fetch_or(allowedBit, std::memory_order_relaxed) & allowedBit) == 0U) {
+        wchar_t line[256]{};
+        swprintf_s(line,
+                   L"[purga-skins] AllocHandle returned -1 for cosmetic callerRva=0x%llX (%ls)",
+                   static_cast<unsigned long long>(callerRva),
+                   callerTag);
+        LogLine(line);
+    }
+    return result;
+}
+
+thread_local void* tl_cosmeticFxEntity = nullptr;
+
+struct CosmeticFxEntityScope {
+    void* prev;
+    explicit CosmeticFxEntityScope(void* entity) noexcept : prev(tl_cosmeticFxEntity) {
+        tl_cosmeticFxEntity = entity;
+    }
+    ~CosmeticFxEntityScope() noexcept {
+        tl_cosmeticFxEntity = prev;
+    }
+};
+
+bool BindCosmeticFxCallbackSeh(std::uintptr_t moduleBase,
+                               void* managedEntityPtr,
+                               void* entity,
+                               void* setupParms,
+                               void* fxCallback) noexcept {
+    if (moduleBase == 0 || managedEntityPtr == nullptr || entity == nullptr ||
+        setupParms == nullptr || fxCallback == nullptr) {
+        return false;
+    }
+    __try {
+        auto assignEntityPtr = reinterpret_cast<AssignEntityPtrFn>(moduleBase + kAssignEntityPtrRva);
+        assignEntityPtr(managedEntityPtr, entity);
+        *reinterpret_cast<void**>(static_cast<char*>(setupParms) + 0x08) = fxCallback;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void* ResolveFxActionParentRenderModel(const void* action) noexcept {
+    if (action == nullptr) {
+        return nullptr;
+    }
+    const char* fxMgrImpl = nullptr;
+    std::uint64_t groupHandle = 0xFFFFFFFFFFFFFFFFULL;
+    if (!SafeRead(static_cast<const char*>(action) + 0x180, &fxMgrImpl, sizeof(fxMgrImpl)) ||
+        fxMgrImpl == nullptr ||
+        !SafeRead(static_cast<const char*>(action) + 0x178, &groupHandle, sizeof(groupHandle)) ||
+        groupHandle == 0ULL ||
+        groupHandle == 0xFFFFFFFFFFFFFFFFULL) {
+        return nullptr;
+    }
+    const std::uint64_t dec = groupHandle - 1ULL;
+    const std::uint16_t idx = static_cast<std::uint16_t>(dec & 0xFFFFULL);
+    const std::uint64_t expectedGen = dec & 0xFFFFFFFFFFFF0000ULL;
+    std::uint64_t actualGen = 0ULL;
+    if (!SafeRead(fxMgrImpl + 0x16C240U + static_cast<std::size_t>(idx) * 8U,
+                  &actualGen, sizeof(actualGen)) ||
+        actualGen != expectedGen) {
+        return nullptr;
+    }
+    const char* const actionGroup = fxMgrImpl + static_cast<std::size_t>(idx) * 0x168U;
+    void* parentRm = nullptr;
+    if (!SafeRead(actionGroup + 0x20, &parentRm, sizeof(parentRm))) {
+        return nullptr;
+    }
+    return parentRm;
+}
+
+bool TryReadRenderModelMenuScope(const void* rm, bool* outHasMenu) noexcept {
+    if (rm == nullptr || outHasMenu == nullptr) {
+        return false;
+    }
+    const std::uint8_t* world = nullptr;
+    const std::uint8_t* node = nullptr;
+    std::uint32_t slotPacked = 0U;
+    std::uint8_t scopeByte = 0U;
+    if (!SafeRead(static_cast<const char*>(rm) + 0x150, &world, sizeof(world)) ||
+        world == nullptr ||
+        !SafeRead(static_cast<const char*>(rm) + 0xB8, &node, sizeof(node)) ||
+        node == nullptr ||
+        !SafeRead(node + 0x30, &slotPacked, sizeof(slotPacked))) {
+        return false;
+    }
+    const std::uint32_t slot = slotPacked >> 8U;
+    if (!SafeRead(world + 0x12FE28U + static_cast<std::size_t>(slot), &scopeByte, sizeof(scopeByte))) {
+        return false;
+    }
+    *outHasMenu = ((scopeByte & kRmvsMenuBit) != 0U);
+    return true;
+}
+
+void* ResolveRenderModelHandle(std::uintptr_t moduleBase, std::uint64_t handle) noexcept {
+    if (moduleBase == 0 || handle == 0ULL || handle == 0xFFFFFFFFFFFFFFFFULL) {
+        return nullptr;
+    }
+    const std::uint32_t low32 = static_cast<std::uint32_t>(handle & 0xFFFFFFFFULL);
+    const std::uint32_t high32 = static_cast<std::uint32_t>(handle >> 32U);
+    const std::uint32_t pageIdx = low32 >> 12U;
+    const std::uint32_t slotInPage = low32 & 0xFFFU;
+    if (pageIdx >= 4096U) {
+        return nullptr;
+    }
+    const char* pageBase = nullptr;
+    if (!SafeRead(reinterpret_cast<const void*>(moduleBase + kRenderModelHandleTableRva +
+                                                static_cast<std::size_t>(pageIdx) * 8U),
+                  &pageBase, sizeof(pageBase)) ||
+        pageBase == nullptr) {
+        return nullptr;
+    }
+    const char* const entryAddr = pageBase + static_cast<std::size_t>(slotInPage) * 16U;
+    std::uint32_t entryGen = 0U;
+    void* rm = nullptr;
+    if (!SafeRead(entryAddr, &entryGen, sizeof(entryGen)) ||
+        entryGen != high32 ||
+        !SafeRead(entryAddr + 8, &rm, sizeof(rm))) {
+        return nullptr;
+    }
+    return rm;
+}
+
+bool SetRenderModelVisibilityScopeSeh(std::uintptr_t moduleBase,
+                                      void* renderModel,
+                                      std::uint8_t enable,
+                                      std::uint8_t scopeMask) noexcept {
+    if (moduleBase == 0 || renderModel == nullptr) {
+        return false;
+    }
+    __try {
+        auto setVisScope = reinterpret_cast<RenderModelSetVisScopeFn>(moduleBase + kRenderModelSetVisScopeRva);
+        setVisScope(renderModel, enable, scopeMask);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool WriteRenderLightMenuFlagSeh(void* renderLight, std::uint8_t newFlags7D) noexcept {
+    if (renderLight == nullptr) {
+        return false;
+    }
+    __try {
+        *reinterpret_cast<std::uint8_t*>(static_cast<char*>(renderLight) + 0x7D) = newFlags7D;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void SyncFxParticleMenuScope(void* action, bool fromUpdate) {
+    if (action == nullptr) {
+        return;
+    }
+    std::uintptr_t moduleBase = g_cachedModuleBase;
+    if (moduleBase == 0) {
+        moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    }
+    if (moduleBase == 0) {
+        return;
+    }
+    void* const parentRm = ResolveFxActionParentRenderModel(action);
+    bool parentHasMenu = false;
+    if (parentRm == nullptr || !TryReadRenderModelMenuScope(parentRm, &parentHasMenu)) {
+        return;
+    }
+    std::uint64_t particleHandle = 0ULL;
+    if (!SafeRead(static_cast<const char*>(action) + 0x130, &particleHandle, sizeof(particleHandle))) {
+        return;
+    }
+    void* const particleRm = ResolveRenderModelHandle(moduleBase, particleHandle);
+    if (particleRm == nullptr) {
+        return;
+    }
+    bool particleHasMenu = false;
+    const bool particleMenuOk = TryReadRenderModelMenuScope(particleRm, &particleHasMenu);
+    if (fromUpdate && (!particleMenuOk || particleHasMenu == parentHasMenu)) {
+        return;
+    }
+    if (!SetRenderModelVisibilityScopeSeh(moduleBase, particleRm, parentHasMenu ? 1U : 0U, kRmvsMenuBit)) {
+        return;
+    }
+    const std::uint32_t logBit = parentHasMenu ? 2U : 1U;
+    static std::atomic<std::uint32_t> s_loggedParticleScopeMask{0U};
+    if ((s_loggedParticleScopeMask.fetch_or(logBit, std::memory_order_relaxed) & logBit) == 0U) {
+        wchar_t line[224]{};
+        swprintf_s(line,
+                   L"[purga-skins] %ls synced RMVS_MENU=%d particleRM=0x%llX parentRM=0x%llX",
+                   fromUpdate ? L"UpdateParticle" : L"StartParticle",
+                   parentHasMenu ? 1 : 0,
+                   static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(particleRm)),
+                   static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(parentRm)));
+        LogLine(line);
+    }
+}
+
+void SyncFxLightMenuFlag(void* action, bool fromUpdate) {
+    if (action == nullptr) {
+        return;
+    }
+    void* const parentRm = ResolveFxActionParentRenderModel(action);
+    bool parentHasMenu = false;
+    if (parentRm == nullptr || !TryReadRenderModelMenuScope(parentRm, &parentHasMenu)) {
+        return;
+    }
+    void* renderLight = nullptr;
+    if (!SafeRead(static_cast<const char*>(action) + 0x118, &renderLight, sizeof(renderLight)) ||
+        renderLight == nullptr) {
+        return;
+    }
+    std::uint8_t flags7D = 0U;
+    if (!SafeRead(static_cast<const char*>(renderLight) + 0x7D, &flags7D, sizeof(flags7D))) {
+        return;
+    }
+    const std::uint8_t newFlags7D = parentHasMenu
+        ? static_cast<std::uint8_t>(flags7D | kRmvsMenuBit)
+        : static_cast<std::uint8_t>(flags7D & static_cast<std::uint8_t>(~kRmvsMenuBit));
+    if (fromUpdate && newFlags7D == flags7D) {
+        return;
+    }
+    if (newFlags7D != flags7D && !WriteRenderLightMenuFlagSeh(renderLight, newFlags7D)) {
+        return;
+    }
+    const std::uint32_t logBit = parentHasMenu ? 2U : 1U;
+    static std::atomic<std::uint32_t> s_loggedLightMenuMask{0U};
+    if ((s_loggedLightMenuMask.fetch_or(logBit, std::memory_order_relaxed) & logBit) == 0U) {
+        wchar_t line[224]{};
+        swprintf_s(line,
+                   L"[purga-skins] %ls synced menuOnly=%d renderLight=0x%llX parentRM=0x%llX flags7D=0x%02X->0x%02X",
+                   fromUpdate ? L"UpdateLight" : L"StartLight",
+                   parentHasMenu ? 1 : 0,
+                   static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(renderLight)),
+                   static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(parentRm)),
+                   static_cast<unsigned>(flags7D),
+                   static_cast<unsigned>(newFlags7D));
+        LogLine(line);
+    }
+}
+
+void __fastcall SlotDetour_SetCosmeticSkinFX(void* entity, const void* fxDecl) {
+    auto original = reinterpret_cast<SetCosmeticSkinFxFn>(g_trampolineSetCosmeticFx);
+    if (original == nullptr) {
+        return;
+    }
+    CosmeticFxEntityScope scope(entity);
+    original(entity, fxDecl);
+}
+
+void __fastcall SlotDetour_FxSetup(void* fxMgr, void* setupParms) {
+    auto original = reinterpret_cast<FxSetupFn>(g_trampolineFxSetup);
+    void* const entity = tl_cosmeticFxEntity;
+    if (entity != nullptr && setupParms != nullptr) {
+        std::uintptr_t moduleBase = g_cachedModuleBase;
+        if (moduleBase == 0) {
+            moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+        }
+        void* curCb = nullptr;
+        void* fxComp = nullptr;
+        if (moduleBase != 0 &&
+            SafeRead(static_cast<const char*>(setupParms) + 0x08, &curCb, sizeof(curCb)) &&
+            curCb == nullptr &&
+            SafeRead(static_cast<const char*>(entity) + 0x50, &fxComp, sizeof(fxComp)) &&
+            fxComp != nullptr) {
+            void* const cb = static_cast<char*>(fxComp) + 0x18;
+            void* const managedEntityPtr = static_cast<char*>(fxComp) + 0x20;
+            std::uintptr_t cbVtable = 0;
+            if (SafeRead(cb, &cbVtable, sizeof(cbVtable)) &&
+                cbVtable == moduleBase + kEntityFxCallbackVtableRva &&
+                BindCosmeticFxCallbackSeh(moduleBase, managedEntityPtr, entity, setupParms, cb)) {
+                static std::atomic<bool> s_loggedFxBind{false};
+                if (!s_loggedFxBind.exchange(true, std::memory_order_relaxed)) {
+                    wchar_t line[224]{};
+                    swprintf_s(line,
+                               L"[purga-skins] SetCosmeticSkinFX bound fxCallback entity=0x%llX fxComp=0x%llX cb=0x%llX",
+                               static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(entity)),
+                               static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(fxComp)),
+                               static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(cb)));
+                    LogLine(line);
+                }
+            }
+        }
+    }
+    if (original != nullptr) {
+        original(fxMgr, setupParms);
+    }
+}
+
+void __fastcall SlotDetour_FxStartParticle(void* action,
+                                           const void* declAction,
+                                           void* fxMgr,
+                                           void* arg4,
+                                           void* arg5) {
+    auto original = reinterpret_cast<FxParticleActionFn>(g_trampolineFxStartParticle);
+    if (original != nullptr) {
+        original(action, declAction, fxMgr, arg4, arg5);
+    }
+    SyncFxParticleMenuScope(action, false);
+}
+
+void __fastcall SlotDetour_FxUpdateParticle(void* action,
+                                            const void* declAction,
+                                            void* fxMgr,
+                                            void* arg4,
+                                            void* arg5) {
+    auto original = reinterpret_cast<FxParticleActionFn>(g_trampolineFxUpdateParticle);
+    if (original != nullptr) {
+        original(action, declAction, fxMgr, arg4, arg5);
+    }
+    SyncFxParticleMenuScope(action, true);
+}
+
+void __fastcall SlotDetour_FxStartLight(void* action, const void* declAction, void* fxMgr) {
+    auto original = reinterpret_cast<FxStartLightFn>(g_trampolineFxStartLight);
+    if (original != nullptr) {
+        original(action, declAction, fxMgr);
+    }
+    SyncFxLightMenuFlag(action, false);
+}
+
+void __fastcall SlotDetour_FxUpdateLight(void* action,
+                                         const void* declAction,
+                                         void* fxMgr,
+                                         float frac) {
+    auto original = reinterpret_cast<FxUpdateLightFn>(g_trampolineFxUpdateLight);
+    if (original != nullptr) {
+        original(action, declAction, fxMgr, frac);
+    }
+    SyncFxLightMenuFlag(action, true);
+}
+
+void __fastcall SlotDetour_EquippedSerialize(void* equippedMgr, void* serializer) {
+    auto original = reinterpret_cast<EquippedSerializeFn>(g_trampolineEquippedSerialize);
+    if (serializer != nullptr) {
+        std::uint8_t isWriting = 1U;
+        if (SafeRead(static_cast<const char*>(serializer) + 0xC04, &isWriting, sizeof(isWriting)) &&
+            isWriting == 0U) {
+            EnsureCustomSlayerSkinsPreloaded("equipped_serialize", 4U);
+        }
+    }
+    if (original != nullptr) {
+        original(equippedMgr, serializer);
+    }
+}
+
+std::uint8_t __fastcall SlotDetour_HasWarehouseItem(void* warehouse, const void* itemDecl) {
+    auto original = reinterpret_cast<HasWarehouseItemFn>(g_trampolineHasWarehouseItem);
+    if (itemDecl != nullptr) {
+        static std::atomic<std::uint32_t> s_grantedMask{0U};
+        const std::wstring name = TryReadDeclName(itemDecl);
+        if (name == L"character_skin/doomslayer/doomslayer_skin_hellwalker") {
+            RefreshPurgaRewardsIfStale();
+            if (g_purgaRewards.IsHellwalkerUnlocked()) {
+                if ((s_grantedMask.fetch_or(1U, std::memory_order_relaxed) & 1U) == 0U) {
+                    LogLine(L"[purga-skins] HasWarehouseItem granted for character_skin/doomslayer/doomslayer_skin_hellwalker");
+                }
+                return 1U;
+            }
+        } else if (name == L"character_skin/doomslayer/doomslayer_skin_hellwalker_gold") {
+            RefreshPurgaRewardsIfStale();
+            if (g_purgaRewards.IsHellwalkerGoldUnlocked()) {
+                if ((s_grantedMask.fetch_or(2U, std::memory_order_relaxed) & 2U) == 0U) {
+                    LogLine(L"[purga-skins] HasWarehouseItem granted for character_skin/doomslayer/doomslayer_skin_hellwalker_gold");
+                }
+                return 1U;
+            }
+        }
+    }
+    return original(warehouse, itemDecl);
+}
+
+const IdTechCollectibleList* MergeCustomSlayerSkins(CollectibleListFn original,
+                                                    void* mgr,
+                                                    std::int32_t category,
+                                                    std::uint8_t acquiredOnly,
+                                                    bool isProfile) noexcept {
+    const IdTechCollectibleList* orig = original(mgr, category, acquiredOnly);
+    // COLLECTIBLE_TYPE_SLAYER_SKIN = 7 (category 1 is COLLECTIBLE_TYPE_TOY);
+    // acquiredOnly != 0 asks for unlocked skins.
+    constexpr std::int32_t kCollectibleTypeSlayerSkin = 7;
+    if (original == nullptr || mgr == nullptr || category != kCollectibleTypeSlayerSkin ||
+        acquiredOnly == 0 || orig == nullptr) {
+        return orig;
+    }
+
+    RefreshPurgaRewardsIfStale();
+    const bool wantBase = g_purgaRewards.IsHellwalkerUnlocked();
+    const bool wantGold = g_purgaRewards.IsHellwalkerGoldUnlocked();
+    if (!wantBase && !wantGold) {
+        return orig;
+    }
+
+    const IdTechCollectibleList* allList = original(mgr, kCollectibleTypeSlayerSkin, 0);
+    if (allList == nullptr) {
+        return orig;
+    }
+
+    void* allPtrRaw = nullptr;
+    std::int32_t allNum = 0;
+    if (!SafeRead(&allList->ptr, &allPtrRaw, sizeof(allPtrRaw)) ||
+        !SafeRead(&allList->num, &allNum, sizeof(allNum)) ||
+        allPtrRaw == nullptr || allNum <= 0 || allNum > 512) {
+        return orig;
+    }
+
+    void* hellwalkerPtr = nullptr;
+    void* hellwalkerGoldPtr = nullptr;
+    auto** allItems = static_cast<void**>(allPtrRaw);
+    for (std::int32_t i = 0; i < allNum; ++i) {
+        void* decl = nullptr;
+        if (!SafeRead(&allItems[i], &decl, sizeof(decl)) || decl == nullptr) {
+            continue;
+        }
+        const std::wstring name = TryReadDeclName(decl);
+        if (wantBase && hellwalkerPtr == nullptr &&
+            name == L"3d_models/skins/slayer/slayer_skin_hellwalker") {
+            hellwalkerPtr = decl;
+        } else if (wantGold && hellwalkerGoldPtr == nullptr &&
+                   name == L"3d_models/skins/slayer/slayer_skin_hellwalker_gold") {
+            hellwalkerGoldPtr = decl;
+        }
+    }
+
+    // Fallback in case SurvivalShield.dll was injected after idCollectibleManager::Populate
+    // already ran during the anti-tamper startup window.
+    if ((wantBase && hellwalkerPtr == nullptr) || (wantGold && hellwalkerGoldPtr == nullptr)) {
+        EnsureCustomSlayerSkinsPreloaded("list_fallback", 2U);
+        std::lock_guard lock(g_customSkinsPreloadMutex);
+        if (wantBase && hellwalkerPtr == nullptr) {
+            hellwalkerPtr = g_preloadedCustomSkinDecls[0];
+        }
+        if (wantGold && hellwalkerGoldPtr == nullptr) {
+            hellwalkerGoldPtr = g_preloadedCustomSkinDecls[1];
+        }
+    }
+
+    void* origPtrRaw = nullptr;
+    std::int32_t origNum = 0;
+    SafeRead(&orig->ptr, &origPtrRaw, sizeof(origPtrRaw));
+    SafeRead(&orig->num, &origNum, sizeof(origNum));
+    if (origNum < 0 || origNum > 512) {
+        origNum = 0;
+    }
+
+    const bool foundBase = (hellwalkerPtr != nullptr);
+    const bool foundGold = (hellwalkerGoldPtr != nullptr);
+    {
+        static std::atomic<std::uint32_t> s_lastDiagKey[2]{0U, 0U};
+        static std::atomic<bool> s_loggedSampleDecls{false};
+        const std::uint32_t diagKey =
+            (static_cast<std::uint32_t>(isProfile ? 1U : 0U)) |
+            (static_cast<std::uint32_t>(wantBase ? 1U : 0U) << 1U) |
+            (static_cast<std::uint32_t>(wantGold ? 1U : 0U) << 2U) |
+            (static_cast<std::uint32_t>(foundBase ? 1U : 0U) << 3U) |
+            (static_cast<std::uint32_t>(foundGold ? 1U : 0U) << 4U) |
+            ((static_cast<std::uint32_t>(allNum) & 0xFFU) << 8U) |
+            ((static_cast<std::uint32_t>(origNum) & 0xFFU) << 16U) |
+            (1U << 31U);
+        const int idxDiag = isProfile ? 1 : 0;
+        if (s_lastDiagKey[idxDiag].exchange(diagKey, std::memory_order_relaxed) != diagKey) {
+            wchar_t line[256]{};
+            swprintf_s(line,
+                       L"[purga-skins] list(%s) allNum=%d origNum=%d want=(%d,%d) found=(%d,%d)",
+                       isProfile ? L"profile" : L"ingame",
+                       allNum, origNum,
+                       wantBase ? 1 : 0, wantGold ? 1 : 0,
+                       foundBase ? 1 : 0, foundGold ? 1 : 0);
+            LogLine(line);
+        }
+        if ((wantBase || wantGold) && !foundBase && !foundGold &&
+            !s_loggedSampleDecls.exchange(true, std::memory_order_relaxed)) {
+            const std::int32_t sampleLimit = (allNum < 5) ? allNum : 5;
+            for (std::int32_t i = 0; i < sampleLimit; ++i) {
+                void* decl = nullptr;
+                if (SafeRead(&allItems[i], &decl, sizeof(decl)) && decl != nullptr) {
+                    const std::wstring sampleName = TryReadDeclName(decl);
+                    wchar_t line[256]{};
+                    swprintf_s(line, L"[purga-skins] sample[%d]='%ls'",
+                               i, sampleName.empty() ? L"<empty>" : sampleName.c_str());
+                    LogLine(line);
+                }
+            }
+        }
+    }
+
+    if (hellwalkerPtr == nullptr && hellwalkerGoldPtr == nullptr) {
+        return orig;
+    }
+
+    std::lock_guard lock(g_customCollListMutex);
+    static std::vector<void*> s_vecs[2];
+    static IdTechCollectibleList s_lists[2];
+    const int idx = isProfile ? 1 : 0;
+    std::vector<void*>& buf = s_vecs[idx];
+    if (buf.capacity() < 256U) {
+        buf.reserve(256U);
+    }
+    buf.clear();
+
+    if (origPtrRaw != nullptr && origNum > 0) {
+        auto** origItems = static_cast<void**>(origPtrRaw);
+        for (std::int32_t i = 0; i < origNum; ++i) {
+            void* entry = nullptr;
+            if (SafeRead(&origItems[i], &entry, sizeof(entry)) && entry != nullptr) {
+                buf.push_back(entry);
+            }
+        }
+    }
+
+    auto appendUnique = [&](void* p) {
+        if (p == nullptr) {
+            return;
+        }
+        if (std::find(buf.begin(), buf.end(), p) == buf.end() && buf.size() < 256U) {
+            buf.push_back(p);
+        }
+    };
+    appendUnique(hellwalkerPtr);
+    appendUnique(hellwalkerGoldPtr);
+
+    s_lists[idx].ptr = buf.data();
+    s_lists[idx].num = static_cast<std::int32_t>(buf.size());
+    s_lists[idx].size = static_cast<std::int32_t>(buf.capacity());
+    s_lists[idx].flags = 0x50000U;
+    s_lists[idx].pad = 0U;
+
+    {
+        static std::atomic<std::int32_t> s_lastFinalCount[2]{-1, -1};
+        const std::int32_t finalNum = s_lists[idx].num;
+        if (s_lastFinalCount[idx].exchange(finalNum, std::memory_order_relaxed) != finalNum) {
+            wchar_t line[192]{};
+            swprintf_s(line, L"[purga-skins] merged(%s) finalNum=%d (origNum=%d)",
+                       isProfile ? L"profile" : L"ingame", finalNum, origNum);
+            LogLine(line);
+        }
+    }
+    return &s_lists[idx];
+}
+
+const IdTechCollectibleList* __fastcall SlotDetour_CollectibleListInGame(void* mgr,
+                                                                         std::int32_t category,
+                                                                         std::uint8_t acquiredOnly) {
+    auto original = reinterpret_cast<CollectibleListFn>(g_trampolineCollListInGame);
+    return MergeCustomSlayerSkins(original, mgr, category, acquiredOnly, false);
+}
+
+const IdTechCollectibleList* __fastcall SlotDetour_CollectibleListProfile(void* mgr,
+                                                                          std::int32_t category,
+                                                                          std::uint8_t acquiredOnly) {
+    auto original = reinterpret_cast<CollectibleListFn>(g_trampolineCollListProfile);
+    return MergeCustomSlayerSkins(original, mgr, category, acquiredOnly, true);
+}
+
+void __fastcall SlotDetour_CampaignComplete(void* widget) {
+    auto original = reinterpret_cast<CampaignCompleteFn>(g_trampolineCampaignComplete);
+    original(widget);
+
+    const std::string activeSlot = ReadActiveSaveSlotName();
+    PurgaTier tier = !activeSlot.empty() ? g_purgaSlots.GetSlotTier(activeSlot) : PurgaTier::None;
+    if (tier == PurgaTier::None) {
+        tier = static_cast<PurgaTier>(g_purgaTierActive.load(std::memory_order_relaxed));
+    }
+
+    std::string mapName = ReadCurrentMapName();
+    if (mapName.empty() || IsShellMapName(mapName)) {
+        std::lock_guard lock(g_purgaLogMutex);
+        if (!g_lastObservedMapName.empty()) {
+            mapName = g_lastObservedMapName;
+        }
+    }
+
+    const bool newlyUnlocked = g_purgaRewards.OnBaseCampaignCompleted(tier, mapName);
+    wchar_t line[320]{};
+    swprintf_s(line,
+               L"[purga] CampaignComplete triggered slot='%S' tier=%d map='%S' -> newlyUnlocked=%d (hellwalker=%d, gold=%d)",
+               activeSlot.empty() ? "(none)" : activeSlot.c_str(),
+               static_cast<int>(tier),
+               mapName.empty() ? "(unknown)" : mapName.c_str(),
+               newlyUnlocked ? 1 : 0,
+               g_purgaRewards.IsHellwalkerUnlocked() ? 1 : 0,
+               g_purgaRewards.IsHellwalkerGoldUnlocked() ? 1 : 0);
+    LogLine(line);
 }
 
 std::uint64_t __fastcall SlotDetour_SpawnSingleEmpoweredAI(void* encMgr,
@@ -4184,7 +6701,7 @@ std::uint64_t __fastcall SlotDetour_SpawnSingleEmpoweredAI(void* encMgr,
     tl_empoweredType = prevType;
     tl_pendingEmpoweredTwin = prevTwin;
 
-    if (twinToEmpower != nullptr && empoweredType != 0 && g_purgaModeActive.load(std::memory_order_relaxed)) {
+    if (twinToEmpower != nullptr && empoweredType >= 0 && g_purgaModeActive.load(std::memory_order_relaxed)) {
         const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
         const bool ok = CallApplyEmpoweredUpgradeSeh(moduleBase, encMgr, twinToEmpower, empoweredType);
         wchar_t line[192]{};
@@ -4372,6 +6889,1656 @@ bool ShouldClonePurgaEntity(void* aiEntity,
     return shouldClone;
 }
 
+// --- Delayed Purga Twin Spawner (Zero Overlap / Zero Physics Launch) ---
+struct EngineManagedPtr {
+    std::uint32_t spawnId = kInvalidSpawnId;
+    std::uint32_t pad = 0U;
+    void* ptr = nullptr;
+    void* prev = nullptr;
+    void* next = nullptr;
+};
+static_assert(sizeof(EngineManagedPtr) == 0x20U, "EngineManagedPtr size mismatch");
+
+struct PendingPurgaTwinSpawn {
+    bool isEncounterSpawn = false;
+    std::uint64_t worldGen = 0ULL;
+    std::uint64_t queuedAtMs = 0ULL;
+    EngineManagedPtr origAi{};
+    EngineManagedPtr targetSpawner{};
+    EngineManagedPtr encMgr{};
+    EngineManagedPtr extraParam{};      // idTargetSpawnGroup* (enc spawn)
+    EngineManagedPtr overrideSpawner{}; // idTarget_Spawn* (direct spawn)
+    void* rawSpawnNotify = nullptr;     // non-managed interface ptr (direct spawn r8)
+    std::int32_t spawnIndex = 0;
+    std::uint8_t directFlag = 0U;
+    std::uint64_t arg6 = 0ULL;
+    std::uint64_t arg7 = 0ULL;
+    bool isEmpowered = false;
+    std::int32_t empoweredType = -1;
+    bool isMoraleChampion = false;
+    bool hasOrigPos = false;
+    float origPos[3]{};
+    float initialHp = -1.0F;
+    bool spawnDataInitialized = false;
+    alignas(16) std::uint8_t spawnDataBuf[kSpawnDataSize]{};
+    char origDef[256]{};
+    char origInst[256]{};
+};
+
+constexpr std::size_t kMaxPendingPurgaTwins = 32U;
+std::mutex g_pendingTwinMutex;
+std::vector<std::unique_ptr<PendingPurgaTwinSpawn>> g_pendingTwinSpawns;
+std::atomic<std::size_t> g_pendingTwinCount{0U};
+
+void UnlinkEngineManagedPtrSeh(std::uintptr_t moduleBase, EngineManagedPtr* mp) noexcept {
+    if (mp == nullptr) {
+        return;
+    }
+    using UnlinkFn = void(__fastcall*)(void* entity, void* managedPtr);
+    __try {
+        if (moduleBase != 0 && mp->ptr != nullptr &&
+            (mp->spawnId & 0x0FFFFFFFU) != kInvalidSpawnId) {
+            reinterpret_cast<UnlinkFn>(moduleBase + kManagedClassPtrUnlinkRva)(mp->ptr, mp);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    mp->spawnId = kInvalidSpawnId;
+    mp->ptr = nullptr;
+    mp->prev = nullptr;
+    mp->next = nullptr;
+}
+
+bool CloneEncounterSpawnDataSeh(std::uintptr_t moduleBase,
+                                void* dstBuf,
+                                const void* srcPtr) noexcept {
+    if (moduleBase == 0 || dstBuf == nullptr || srcPtr == nullptr) {
+        return false;
+    }
+    using SpawnDataCtorFn = void*(__fastcall*)(void* self);
+    using IdStrAssignFn = void(__fastcall*)(void* dst, const void* src);
+    using IdListAssignFn = void(__fastcall*)(void* dst, const void* src);
+    auto* dst = static_cast<std::uint8_t*>(dstBuf);
+    const auto* src = static_cast<const std::uint8_t*>(srcPtr);
+    __try {
+        reinterpret_cast<SpawnDataCtorFn>(moduleBase + kSpawnDataCtorRva)(dst);
+
+        std::memcpy(dst + 0x00, src + 0x00, 0x10U);
+        std::memcpy(dst + 0x78, src + 0x78, 0x48U);
+        std::memcpy(dst + 0xE0, src + 0xE0, 0x30U);
+        std::memcpy(dst + 0x140, src + 0x140, 0x10U);
+
+        const std::uint32_t sid10 = *reinterpret_cast<const std::uint32_t*>(src + 0x10);
+        void* ent10 = *reinterpret_cast<void* const*>(src + 0x18);
+        if (ent10 != nullptr && (sid10 & 0x0FFFFFFFU) != kInvalidSpawnId) {
+            reinterpret_cast<ManagedPtrAssignFn>(moduleBase + kManagedClassPtrAssignRva)(
+                dst + 0x10, ent10);
+        }
+
+        reinterpret_cast<IdStrAssignFn>(moduleBase + kIdStrAssignRva)(dst + 0x30, src + 0x30);
+        reinterpret_cast<IdListAssignFn>(moduleBase + kIdListAssignRva)(dst + 0x60, src + 0x60);
+
+        const std::uint32_t sidC0 = *reinterpret_cast<const std::uint32_t*>(src + 0xC0);
+        void* entC0 = *reinterpret_cast<void* const*>(src + 0xC8);
+        if (entC0 != nullptr && (sidC0 & 0x0FFFFFFFU) != kInvalidSpawnId) {
+            reinterpret_cast<ManagedPtrAssignFn>(moduleBase + kManagedClassPtrAssignRva)(
+                dst + 0xC0, entC0);
+        }
+
+        reinterpret_cast<IdStrAssignFn>(moduleBase + kIdStrAssignRva)(dst + 0x110, src + 0x110);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void DestroyEncounterSpawnDataSeh(std::uintptr_t moduleBase, void* dstBuf) noexcept {
+    if (moduleBase == 0 || dstBuf == nullptr) {
+        return;
+    }
+    using SpawnDataDtorFn = void(__fastcall*)(void* self);
+    __try {
+        reinterpret_cast<SpawnDataDtorFn>(moduleBase + kSpawnDataDtorRva)(dstBuf);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+bool GetEntityOriginSeh(std::uintptr_t moduleBase, void* entity, float outPos[3]) noexcept {
+    if (moduleBase == 0 || entity == nullptr || outPos == nullptr) {
+        return false;
+    }
+    outPos[0] = 0.0F;
+    outPos[1] = 0.0F;
+    outPos[2] = 0.0F;
+    using PhysicsGetOriginFn = float*(__fastcall*)(void* physObj, float* outVec3, std::int32_t id);
+    __try {
+        void* stateBlock = *reinterpret_cast<void* const*>(static_cast<const char*>(entity) + 0x40);
+        if (stateBlock == nullptr) {
+            return false;
+        }
+        void* physObj = *reinterpret_cast<void* const*>(static_cast<const char*>(stateBlock) + 0x10);
+        if (physObj == nullptr) {
+            return false;
+        }
+        float tmp[4]{};
+        float* res = reinterpret_cast<PhysicsGetOriginFn>(moduleBase + kPhysicsGetOriginRva)(
+            physObj, tmp, 0);
+        if (res == nullptr) {
+            return false;
+        }
+        if (!std::isfinite(res[0]) || !std::isfinite(res[1]) || !std::isfinite(res[2])) {
+            return false;
+        }
+        outPos[0] = res[0];
+        outPos[1] = res[1];
+        outPos[2] = res[2];
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void* PickAlternateSpawnerInGroupSeh(std::uintptr_t moduleBase,
+                                     void* spawnGroup,
+                                     void* primarySpawner,
+                                     const float avoidPos[3],
+                                     float minDistMeters) noexcept {
+    if (moduleBase == 0 || spawnGroup == nullptr || primarySpawner == nullptr ||
+        avoidPos == nullptr) {
+        return nullptr;
+    }
+    std::uintptr_t primaryVtbl = 0;
+    if (!SafeRead(primarySpawner, &primaryVtbl, sizeof(primaryVtbl)) ||
+        !IsExeCodeAddress(moduleBase, primaryVtbl)) {
+        return nullptr;
+    }
+    void* listBase = nullptr;
+    std::int32_t listNum = 0;
+    if (!SafeRead(static_cast<const char*>(spawnGroup) + kSpawnGroupSpawnersListOffset,
+                  &listBase, sizeof(listBase)) ||
+        !SafeRead(static_cast<const char*>(spawnGroup) + kSpawnGroupSpawnersNumOffset,
+                  &listNum, sizeof(listNum)) ||
+        listBase == nullptr || listNum <= 1) {
+        return nullptr;
+    }
+    if (listNum > 64) {
+        listNum = 64;
+    }
+    const float minDistSq = minDistMeters * minDistMeters;
+    void* bestCand = nullptr;
+    float bestDistSq = 1e30F;
+    for (std::int32_t i = 0; i < listNum; ++i) {
+        const auto* entry =
+            static_cast<const char*>(listBase) + static_cast<std::size_t>(i) * kSpawnGroupEntryStride;
+        std::uint32_t sid = kInvalidSpawnId;
+        void* cand = nullptr;
+        if (!SafeRead(entry, &sid, sizeof(sid)) ||
+            !SafeRead(entry + 0x08, &cand, sizeof(cand))) {
+            continue;
+        }
+        if (cand == nullptr || cand == primarySpawner || (sid & 0x0FFFFFFFU) == kInvalidSpawnId) {
+            continue;
+        }
+        std::uintptr_t candVtbl = 0;
+        if (!SafeRead(cand, &candVtbl, sizeof(candVtbl)) || candVtbl != primaryVtbl) {
+            continue;
+        }
+        float pos[3]{};
+        if (!GetEntityOriginSeh(moduleBase, cand, pos)) {
+            continue;
+        }
+        const float dx = pos[0] - avoidPos[0];
+        const float dy = pos[1] - avoidPos[1];
+        const float d2 = dx * dx + dy * dy;
+        if (d2 >= minDistSq && d2 < bestDistSq) {
+            bestDistSq = d2;
+            bestCand = cand;
+        }
+    }
+    return bestCand;
+}
+
+void DestroyPendingTwinSpawnOnGameThread(std::uintptr_t moduleBase,
+                                         PendingPurgaTwinSpawn& item) noexcept {
+    UnlinkEngineManagedPtrSeh(moduleBase, &item.origAi);
+    UnlinkEngineManagedPtrSeh(moduleBase, &item.targetSpawner);
+    UnlinkEngineManagedPtrSeh(moduleBase, &item.encMgr);
+    UnlinkEngineManagedPtrSeh(moduleBase, &item.extraParam);
+    UnlinkEngineManagedPtrSeh(moduleBase, &item.overrideSpawner);
+    if (item.spawnDataInitialized) {
+        DestroyEncounterSpawnDataSeh(moduleBase, item.spawnDataBuf);
+        item.spawnDataInitialized = false;
+    }
+}
+
+void* ExecutePendingPurgaTwinSpawn(std::uintptr_t moduleBase,
+                                   PendingPurgaTwinSpawn& item,
+                                   bool preferAlternate,
+                                   const float* curOrigPos,
+                                   float movedMeters,
+                                   const wchar_t* triggerReason) {
+    void* primarySpawner = item.targetSpawner.ptr;
+    if (primarySpawner == nullptr) {
+        return nullptr;
+    }
+    if (item.isEncounterSpawn && (item.encMgr.ptr == nullptr || !item.spawnDataInitialized)) {
+        return nullptr;
+    }
+
+    void* chosenSpawner = primarySpawner;
+    bool usedAlternate = false;
+    if (preferAlternate && item.isEncounterSpawn && item.extraParam.ptr != nullptr &&
+        curOrigPos != nullptr) {
+        void* alt = PickAlternateSpawnerInGroupSeh(
+            moduleBase, item.extraParam.ptr, primarySpawner, curOrigPos, 2.5F);
+        if (alt != nullptr) {
+            chosenSpawner = alt;
+            usedAlternate = true;
+        }
+    }
+
+    tl_inPurgaTwinSpawn = true;
+    const bool prevInEnc = tl_inEncounterSpawnAi;
+    if (item.isEncounterSpawn) {
+        tl_inEncounterSpawnAi = true;
+    }
+
+    std::int32_t savedMaxCount = 0;
+    std::int32_t savedBoundsTest = 0;
+    std::int32_t savedSpawnCount = 0;
+    const bool swappedMax = SwapTargetSpawnerInt32Seh(
+        chosenSpawner, kTargetSpawnMaxCountOffset, 0, &savedMaxCount);
+    const bool swappedBounds = SwapTargetSpawnerInt32Seh(
+        chosenSpawner, kTargetSpawnBoundsTestOffset, 0, &savedBoundsTest);
+    const bool hasSavedSpawnCount = SafeRead(
+        static_cast<const char*>(chosenSpawner) + kTargetSpawnCountOffset,
+        &savedSpawnCount, sizeof(savedSpawnCount));
+
+    void* twinAi = nullptr;
+    if (item.isEncounterSpawn) {
+        twinAi = CallSpawnAiInternalSeh(
+            g_trampolineSpawnAi, item.encMgr.ptr, item.spawnDataBuf,
+            chosenSpawner, item.extraParam.ptr, 0ULL, item.arg6, item.arg7);
+    } else {
+        twinAi = CallTargetSpawnEntitySeh(
+            g_trampolineTargetSpawn, chosenSpawner, item.spawnIndex,
+            item.rawSpawnNotify, item.overrideSpawner.ptr, item.directFlag);
+    }
+
+    if (swappedBounds) {
+        RestoreTargetSpawnerInt32Seh(chosenSpawner, kTargetSpawnBoundsTestOffset, savedBoundsTest);
+    }
+    if (swappedMax) {
+        RestoreTargetSpawnerInt32Seh(chosenSpawner, kTargetSpawnMaxCountOffset, savedMaxCount);
+    }
+    if (hasSavedSpawnCount) {
+        RestoreTargetSpawnerInt32Seh(chosenSpawner, kTargetSpawnCountOffset, savedSpawnCount);
+    }
+    if (!usedAlternate && item.origAi.ptr != nullptr) {
+        CallManagedPtrAssignSeh(moduleBase,
+                                static_cast<char*>(chosenSpawner) + kTargetSpawnLastEntityOffset,
+                                item.origAi.ptr);
+    }
+
+    tl_inEncounterSpawnAi = prevInEnc;
+    tl_inPurgaTwinSpawn = false;
+
+    const std::uint64_t nowMs = GetTickCount64();
+    const std::uint64_t elapsedMs = (nowMs >= item.queuedAtMs) ? (nowMs - item.queuedAtMs) : 0ULL;
+
+    if (twinAi != nullptr) {
+        if (item.origAi.ptr != nullptr) {
+            const std::uint32_t origHandle = GetEntityHandleSeh(item.origAi.ptr);
+            const std::uint32_t twinHandle = GetEntityHandleSeh(twinAi);
+            g_purgaTwins.RegisterPair(item.origAi.ptr, twinAi, item.origDef,
+                                      item.isEncounterSpawn ? item.encMgr.ptr : nullptr,
+                                      item.isMoraleChampion, origHandle, twinHandle);
+        }
+        if (item.isEmpowered && item.empoweredType >= 0 && item.encMgr.ptr != nullptr) {
+            const bool empOk = CallApplyEmpoweredUpgradeSeh(
+                moduleBase, item.encMgr.ptr, twinAi, item.empoweredType);
+            wchar_t empLine[192]{};
+            swprintf_s(empLine,
+                       L"[purga] ApplyEmpoweredUpgrade(type=%d) on delayed twin=0x%llX -> %s",
+                       item.empoweredType,
+                       static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(twinAi)),
+                       empOk ? L"OK" : L"FAILED");
+            LogLine(empLine);
+        }
+        if (item.isMoraleChampion && item.encMgr.ptr != nullptr) {
+            std::uint8_t shieldBroken = 0U;
+            if (SafeRead(static_cast<const char*>(item.encMgr.ptr) + kEncMoraleShieldBrokenOffset,
+                         &shieldBroken, sizeof(shieldBroken))) {
+                const bool wantShieldOn = (shieldBroken == 0U);
+                const bool synced =
+                    CallSetChampionShieldSeh(moduleBase, item.encMgr.ptr, wantShieldOn, twinAi);
+                wchar_t shLine[224]{};
+                swprintf_s(shLine,
+                           L"[purga-morale] synced leader_armor %s on delayed twin=0x%p (shieldBroken=%u, ok=%d)",
+                           wantShieldOn ? L"ON" : L"OFF",
+                           twinAi,
+                           static_cast<unsigned>(shieldBroken),
+                           synced ? 1 : 0);
+                LogLine(shLine);
+            }
+        }
+        char twinInst[256]{};
+        CallEntityGetNameSeh(twinAi, twinInst, sizeof(twinInst));
+        const unsigned count = g_purgaTwinsSpawned.fetch_add(1, std::memory_order_relaxed) + 1U;
+        wchar_t line[448]{};
+        swprintf_s(line,
+                   L"[purga] twin #%u spawned (%s, delay=%llums, moved=%.1fm, alt=%d, why=%s)! "
+                   L"def='%S' orig='%S' twin='%S' empowered=%d",
+                   count,
+                   item.isEncounterSpawn ? L"enc" : L"direct",
+                   static_cast<unsigned long long>(elapsedMs),
+                   static_cast<double>(movedMeters),
+                   usedAlternate ? 1 : 0,
+                   triggerReason != nullptr ? triggerReason : L"ready",
+                   item.origDef[0] ? item.origDef : "(none)",
+                   item.origInst[0] ? item.origInst : "(unnamed)",
+                   twinInst[0] ? twinInst : "(unnamed)",
+                   item.isEmpowered ? 1 : 0);
+        LogLine(line);
+    } else {
+        wchar_t line[352]{};
+        swprintf_s(line,
+                   L"[purga] delayed twin spawn returned null (%s, delay=%llums, why=%s) for def='%S' orig='%S'",
+                   item.isEncounterSpawn ? L"enc" : L"direct",
+                   static_cast<unsigned long long>(elapsedMs),
+                   triggerReason != nullptr ? triggerReason : L"ready",
+                   item.origDef[0] ? item.origDef : "(none)",
+                   item.origInst[0] ? item.origInst : "(unnamed)");
+        LogLine(line);
+    }
+    return twinAi;
+}
+
+void FlushPendingTwinForEntityOnGameThread(void* aiEntity, const wchar_t* reason) {
+    if (aiEntity == nullptr || g_pendingTwinCount.load(std::memory_order_relaxed) == 0U) {
+        return;
+    }
+    std::unique_ptr<PendingPurgaTwinSpawn> matched;
+    {
+        std::lock_guard lock(g_pendingTwinMutex);
+        for (auto it = g_pendingTwinSpawns.begin(); it != g_pendingTwinSpawns.end(); ++it) {
+            if (*it != nullptr && (*it)->origAi.ptr == aiEntity) {
+                matched = std::move(*it);
+                g_pendingTwinSpawns.erase(it);
+                g_pendingTwinCount.store(g_pendingTwinSpawns.size(), std::memory_order_relaxed);
+                break;
+            }
+        }
+    }
+    if (matched == nullptr) {
+        return;
+    }
+    const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    const std::uint64_t curGen = g_worldGeneration.load(std::memory_order_relaxed);
+    if (matched->worldGen == curGen &&
+        g_storyModeActive.load(std::memory_order_relaxed) &&
+        g_purgaModeActive.load(std::memory_order_relaxed)) {
+        float curPos[3]{};
+        const bool hasCurPos = GetEntityOriginSeh(moduleBase, aiEntity, curPos);
+        float movedMeters = 0.0F;
+        if (hasCurPos && matched->hasOrigPos) {
+            const float dx = curPos[0] - matched->origPos[0];
+            const float dy = curPos[1] - matched->origPos[1];
+            movedMeters = std::sqrt(dx * dx + dy * dy);
+        }
+        ExecutePendingPurgaTwinSpawn(
+            moduleBase, *matched, true, hasCurPos ? curPos : nullptr, movedMeters,
+            reason != nullptr ? reason : L"early_flush");
+    }
+    DestroyPendingTwinSpawnOnGameThread(moduleBase, *matched);
+}
+
+void PumpPendingPurgaTwinSpawnsOnGameThread() {
+    if (g_pendingTwinCount.load(std::memory_order_relaxed) == 0U || tl_inPurgaTwinSpawn) {
+        return;
+    }
+    const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    const std::uint64_t curGen = g_worldGeneration.load(std::memory_order_relaxed);
+    const std::uint64_t nowMs = GetTickCount64();
+    const bool allowActive =
+        g_storyModeActive.load(std::memory_order_relaxed) &&
+        g_purgaModeActive.load(std::memory_order_relaxed);
+
+    struct ReadySpawn {
+        std::unique_ptr<PendingPurgaTwinSpawn> item;
+        bool shouldSpawn = false;
+        bool preferAlternate = false;
+        bool hasCurPos = false;
+        float curPos[3]{};
+        float movedMeters = 0.0F;
+        const wchar_t* reason = L"drop";
+    };
+    std::vector<ReadySpawn> ready;
+
+    {
+        std::lock_guard lock(g_pendingTwinMutex);
+        auto it = g_pendingTwinSpawns.begin();
+        while (it != g_pendingTwinSpawns.end()) {
+            PendingPurgaTwinSpawn* p = it->get();
+            if (p == nullptr) {
+                it = g_pendingTwinSpawns.erase(it);
+                continue;
+            }
+            if (!allowActive || p->worldGen != curGen ||
+                p->targetSpawner.ptr == nullptr ||
+                (p->isEncounterSpawn && p->encMgr.ptr == nullptr)) {
+                ready.push_back(ReadySpawn{std::move(*it), false, false, false, {}, 0.0F, L"stale"});
+                it = g_pendingTwinSpawns.erase(it);
+                continue;
+            }
+
+            const std::uint64_t elapsedMs =
+                (nowMs >= p->queuedAtMs) ? (nowMs - p->queuedAtMs) : 0ULL;
+            void* origPtr = p->origAi.ptr;
+            const bool origAlive = (origPtr != nullptr) && IsTwinAliveLive(origPtr);
+
+            if (p->isEncounterSpawn && p->encMgr.ptr != nullptr) {
+                std::int32_t encState = 0;
+                if (SafeRead(static_cast<const char*>(p->encMgr.ptr) + kEncStateOffset,
+                             &encState, sizeof(encState))) {
+                    if (encState <= 0 || encState == 4 || encState == 7) {
+                        ready.push_back(ReadySpawn{std::move(*it), false, false, false, {}, 0.0F, L"enc_ended"});
+                        it = g_pendingTwinSpawns.erase(it);
+                        continue;
+                    }
+                    if (encState == 6) {
+                        // Encounter paused (e.g. player stepped outside open-field trigger).
+                        if (!origAlive) {
+                            ready.push_back(ReadySpawn{std::move(*it), false, false, false, {}, 0.0F, L"enc_paused_removed"});
+                            it = g_pendingTwinSpawns.erase(it);
+                            continue;
+                        }
+                        ++it;
+                        continue;
+                    }
+                }
+            }
+
+            float curPos[3]{};
+            const bool hasCurPos = (origPtr != nullptr) &&
+                                   GetEntityOriginSeh(moduleBase, origPtr, curPos) &&
+                                   IsNonZeroOrigin(curPos);
+            if (hasCurPos && !p->hasOrigPos) {
+                p->origPos[0] = curPos[0];
+                p->origPos[1] = curPos[1];
+                p->origPos[2] = curPos[2];
+                p->hasOrigPos = true;
+            }
+
+            float movedXY = 0.0F;
+            if (hasCurPos && p->hasOrigPos) {
+                const float dx = curPos[0] - p->origPos[0];
+                const float dy = curPos[1] - p->origPos[1];
+                movedXY = std::sqrt(dx * dx + dy * dy);
+            } else if (!p->hasOrigPos && elapsedMs >= kPurgaTwinMinDelayMs) {
+                movedXY = kPurgaTwinClearanceMeters;
+            }
+
+            bool tookDamage = false;
+            if (origAlive && origPtr != nullptr) {
+                float curHp = -1.0F;
+                float maxHp = -1.0F;
+                if (SafeRead(static_cast<const char*>(origPtr) + BurnEngine::kHealthFieldOffset,
+                             &curHp, sizeof(curHp)) &&
+                    SafeRead(static_cast<const char*>(origPtr) + BurnEngine::kMaxHealthFieldOffset,
+                             &maxHp, sizeof(maxHp)) &&
+                    std::isfinite(curHp) && std::isfinite(maxHp) && maxHp > 0.0F) {
+                    if (p->initialHp <= 0.0F) {
+                        p->initialHp = maxHp;
+                    }
+                    tookDamage = (curHp < p->initialHp - 1.0F);
+                }
+            }
+
+            PurgaDelayedSpawnState st{};
+            st.elapsedMs = elapsedMs;
+            st.movedDistXY = movedXY;
+            st.origAlive = origAlive;
+            st.origTookDamage = tookDamage;
+            const PurgaDelayedSpawnAction dec = EvaluatePurgaDelayedSpawn(st);
+
+            if (dec == PurgaDelayedSpawnAction::Wait) {
+                ++it;
+                continue;
+            }
+            if (dec == PurgaDelayedSpawnAction::DropExpired) {
+                ready.push_back(ReadySpawn{std::move(*it), false, false, false, {}, movedXY, L"expired"});
+                it = g_pendingTwinSpawns.erase(it);
+                continue;
+            }
+            const bool preferAlt = (dec == PurgaDelayedSpawnAction::SpawnPreferAlternate);
+            const wchar_t* why = !origAlive
+                                     ? L"orig_dead"
+                                     : (preferAlt ? L"combat_pinned" : L"cleared_spawner");
+            ReadySpawn rs{};
+            rs.item = std::move(*it);
+            rs.shouldSpawn = true;
+            rs.preferAlternate = preferAlt;
+            rs.hasCurPos = hasCurPos;
+            if (hasCurPos) {
+                rs.curPos[0] = curPos[0];
+                rs.curPos[1] = curPos[1];
+                rs.curPos[2] = curPos[2];
+            }
+            rs.movedMeters = movedXY;
+            rs.reason = why;
+            ready.push_back(std::move(rs));
+            it = g_pendingTwinSpawns.erase(it);
+        }
+        g_pendingTwinCount.store(g_pendingTwinSpawns.size(), std::memory_order_relaxed);
+    }
+
+    for (auto& rs : ready) {
+        if (rs.item == nullptr) {
+            continue;
+        }
+        if (rs.shouldSpawn) {
+            ExecutePendingPurgaTwinSpawn(
+                moduleBase, *rs.item, rs.preferAlternate,
+                rs.hasCurPos ? rs.curPos : nullptr, rs.movedMeters, rs.reason);
+        }
+        DestroyPendingTwinSpawnOnGameThread(moduleBase, *rs.item);
+    }
+}
+
+// --- Purga Mode v4 Extra Wave ("Una Tanda Mas") Runtime ---
+struct RecordedWaveTemplate {
+    std::uint64_t aiTypeMask = 0ULL;
+    std::string groupLabel;
+    bool isHeavy = false;
+    EngineManagedPtr targetSpawner{};
+    EngineManagedPtr extraParam{};
+    std::uint64_t arg6 = 0ULL;
+    std::uint64_t arg7 = 0ULL;
+    bool spawnDataInitialized = false;
+    alignas(16) std::uint8_t spawnDataBuf[kSpawnDataSize]{};
+    char defName[128]{};
+};
+
+struct SpawnedAiMeta {
+    void* aiPtr = nullptr;
+    std::uint64_t aiTypeMask = 0ULL;
+    std::string groupLabel;
+};
+
+constexpr std::size_t kPurgaExtraWaveMaxSpawnMetaPerEnc = 96U;
+
+struct EncounterWaveRecord {
+    std::uint64_t worldGen = 0ULL;
+    EngineManagedPtr encMgr{};
+    bool extraWaveInjected = false;
+    std::vector<std::unique_ptr<RecordedWaveTemplate>> templates;
+    std::vector<SpawnedAiMeta> spawnedMeta;
+};
+
+struct PendingExtraWaveSpawn {
+    std::uint64_t worldGen = 0ULL;
+    std::uint64_t readyAtMs = 0ULL;
+    std::uint64_t queuedAtMs = 0ULL;
+    EngineManagedPtr encMgr{};
+    EngineManagedPtr targetSpawner{};
+    EngineManagedPtr extraParam{};
+    std::uint64_t arg6 = 0ULL;
+    std::uint64_t arg7 = 0ULL;
+    bool spawnDataInitialized = false;
+    alignas(16) std::uint8_t spawnDataBuf[kSpawnDataSize]{};
+    char defName[128]{};
+};
+
+constexpr std::size_t kMaxTrackedWaveEncounters = 64U;
+constexpr std::size_t kMaxPendingExtraWaveSpawns = 64U;
+std::mutex g_purgaWaveMutex;
+std::vector<std::unique_ptr<EncounterWaveRecord>> g_encounterWaveRecords;
+std::vector<std::unique_ptr<PendingExtraWaveSpawn>> g_pendingExtraWaveSpawns;
+std::atomic<std::size_t> g_pendingExtraWaveCount{0U};
+std::atomic<unsigned> g_purgaExtraWavesTriggered{0U};
+std::atomic<unsigned> g_purgaExtraWaveDemonsSpawned{0U};
+
+void DestroyRecordedWaveTemplateOnGameThread(std::uintptr_t moduleBase,
+                                             RecordedWaveTemplate& t) noexcept {
+    UnlinkEngineManagedPtrSeh(moduleBase, &t.targetSpawner);
+    UnlinkEngineManagedPtrSeh(moduleBase, &t.extraParam);
+    if (t.spawnDataInitialized) {
+        DestroyEncounterSpawnDataSeh(moduleBase, t.spawnDataBuf);
+        t.spawnDataInitialized = false;
+    }
+}
+
+void DestroyEncounterWaveRecordOnGameThread(std::uintptr_t moduleBase,
+                                            EncounterWaveRecord& rec) noexcept {
+    UnlinkEngineManagedPtrSeh(moduleBase, &rec.encMgr);
+    for (auto& tmpl : rec.templates) {
+        if (tmpl != nullptr) {
+            DestroyRecordedWaveTemplateOnGameThread(moduleBase, *tmpl);
+        }
+    }
+    rec.templates.clear();
+}
+
+void DestroyPendingExtraWaveSpawnOnGameThread(std::uintptr_t moduleBase,
+                                              PendingExtraWaveSpawn& item) noexcept {
+    UnlinkEngineManagedPtrSeh(moduleBase, &item.encMgr);
+    UnlinkEngineManagedPtrSeh(moduleBase, &item.targetSpawner);
+    UnlinkEngineManagedPtrSeh(moduleBase, &item.extraParam);
+    if (item.spawnDataInitialized) {
+        DestroyEncounterSpawnDataSeh(moduleBase, item.spawnDataBuf);
+        item.spawnDataInitialized = false;
+    }
+}
+
+bool ReadIdStrDataCStrSeh(const void* idStrAddr, char* outBuf, std::size_t outCap) noexcept {
+    if (idStrAddr == nullptr || outBuf == nullptr || outCap < 2U) {
+        return false;
+    }
+    outBuf[0] = '\0';
+    const char* ptr = nullptr;
+    if (!SafeRead(idStrAddr, &ptr, sizeof(ptr)) || ptr == nullptr) {
+        return false;
+    }
+    __try {
+        std::size_t i = 0;
+        while (i + 1U < outCap && ptr[i] != '\0') {
+            const auto ch = static_cast<unsigned char>(ptr[i]);
+            if (ch < 0x20U || ch > 0x7EU) {
+                outBuf[0] = '\0';
+                return false;
+            }
+            outBuf[i] = ptr[i];
+            ++i;
+        }
+        outBuf[i] = '\0';
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        outBuf[0] = '\0';
+        return false;
+    }
+}
+
+bool IsEntityInWaitListSeh(void* waitObj, void* aiEntity) noexcept {
+    if (waitObj == nullptr || aiEntity == nullptr) {
+        return false;
+    }
+    void* listBase = nullptr;
+    std::int32_t listNum = 0;
+    if (!SafeRead(static_cast<const char*>(waitObj) + kWaitAiRemListPtrOffset,
+                  &listBase, sizeof(listBase)) ||
+        !SafeRead(static_cast<const char*>(waitObj) + kWaitAiRemListNumOffset,
+                  &listNum, sizeof(listNum)) ||
+        listBase == nullptr || listNum <= 0) {
+        return false;
+    }
+    if (listNum > 128) {
+        listNum = 128;
+    }
+    for (std::int32_t i = 0; i < listNum; ++i) {
+        void* entryAi = nullptr;
+        const auto* entry =
+            static_cast<const char*>(listBase) + static_cast<std::size_t>(i) * kSpawnDataSize;
+        if (SafeRead(entry + 0x18U, &entryAi, sizeof(entryAi)) && entryAi == aiEntity) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void* SpawnExtraWaveDemonOnGameThread(std::uintptr_t moduleBase,
+                                      void* encMgr,
+                                      void* spawnDataBuf,
+                                      void* targetSpawner,
+                                      void* extraParam,
+                                      std::uint64_t arg6,
+                                      std::uint64_t arg7) noexcept {
+    if (encMgr == nullptr || spawnDataBuf == nullptr || targetSpawner == nullptr) {
+        return nullptr;
+    }
+    // Guarantee an extra-wave demon can NEVER flag itself as a Morale Champion.
+    static_cast<std::uint8_t*>(spawnDataBuf)[kSpawnDataIsMoraleChampionOffset] = 0U;
+
+    const bool prevExtra = tl_inPurgaExtraWaveSpawn;
+    const bool prevTwin = tl_inPurgaTwinSpawn;
+    const bool prevInEnc = tl_inEncounterSpawnAi;
+    tl_inPurgaExtraWaveSpawn = true;
+    tl_inPurgaTwinSpawn = true;
+    tl_inEncounterSpawnAi = true;
+
+    std::int32_t savedMaxCount = 0;
+    std::int32_t savedBoundsTest = 0;
+    std::int32_t savedSpawnCount = 0;
+    const bool swappedMax = SwapTargetSpawnerInt32Seh(
+        targetSpawner, kTargetSpawnMaxCountOffset, 0, &savedMaxCount);
+    const bool swappedBounds = SwapTargetSpawnerInt32Seh(
+        targetSpawner, kTargetSpawnBoundsTestOffset, 0, &savedBoundsTest);
+    const bool hasSavedSpawnCount = SafeRead(
+        static_cast<const char*>(targetSpawner) + kTargetSpawnCountOffset,
+        &savedSpawnCount, sizeof(savedSpawnCount));
+
+    void* spawned = CallSpawnAiInternalSeh(
+        g_trampolineSpawnAi, encMgr, spawnDataBuf, targetSpawner, extraParam, 0ULL, arg6, arg7);
+
+    if (swappedBounds) {
+        RestoreTargetSpawnerInt32Seh(targetSpawner, kTargetSpawnBoundsTestOffset, savedBoundsTest);
+    }
+    if (swappedMax) {
+        RestoreTargetSpawnerInt32Seh(targetSpawner, kTargetSpawnMaxCountOffset, savedMaxCount);
+    }
+    if (hasSavedSpawnCount) {
+        RestoreTargetSpawnerInt32Seh(targetSpawner, kTargetSpawnCountOffset, savedSpawnCount);
+    }
+
+    tl_inEncounterSpawnAi = prevInEnc;
+    tl_inPurgaTwinSpawn = prevTwin;
+    tl_inPurgaExtraWaveSpawn = prevExtra;
+    (void)moduleBase;
+    return spawned;
+}
+
+void RecordPurgaExtraWaveTemplateOnGameThread(std::uintptr_t moduleBase,
+                                              void* encMgr,
+                                              const void* spawnData,
+                                              void* targetSpawner,
+                                              void* extraParam,
+                                              std::uint64_t arg6,
+                                              std::uint64_t arg7,
+                                              const char* defName) {
+    if (moduleBase == 0 || encMgr == nullptr || spawnData == nullptr ||
+        targetSpawner == nullptr || defName == nullptr || defName[0] == '\0') {
+        return;
+    }
+    const std::uint64_t curGen = g_worldGeneration.load(std::memory_order_relaxed);
+    std::uint64_t aiTypeMask = 0ULL;
+    SafeRead(static_cast<const char*>(spawnData) + kSpawnDataAiTypeOffset,
+             &aiTypeMask, sizeof(aiTypeMask));
+    char labelBuf[128]{};
+    ReadIdStrDataCStrSeh(static_cast<const char*>(spawnData) + kSpawnDataGroupLabelPtrOffset,
+                         labelBuf, sizeof(labelBuf));
+
+    // Quick lock check before doing engine clones: skip if encounter already
+    // injected its extra tanda or already hit the per-encounter template cap.
+    {
+        std::lock_guard lock(g_purgaWaveMutex);
+        for (const auto& rec : g_encounterWaveRecords) {
+            if (rec != nullptr && rec->worldGen == curGen && rec->encMgr.ptr == encMgr) {
+                if (rec->extraWaveInjected ||
+                    rec->templates.size() >= kPurgaExtraWaveMaxRecordedPerEnc) {
+                    return;
+                }
+                break;
+            }
+        }
+    }
+
+    auto tmpl = std::make_unique<RecordedWaveTemplate>();
+    tmpl->aiTypeMask = aiTypeMask;
+    tmpl->groupLabel = labelBuf;
+    tmpl->isHeavy = IsPurgaExtraWaveHeavyDemon(defName);
+    tmpl->arg6 = arg6;
+    tmpl->arg7 = arg7;
+    strncpy_s(tmpl->defName, sizeof(tmpl->defName), defName, _TRUNCATE);
+
+    const bool cloned = CloneEncounterSpawnDataSeh(moduleBase, tmpl->spawnDataBuf, spawnData);
+    tmpl->spawnDataInitialized = cloned;
+    if (cloned) {
+        tmpl->spawnDataBuf[kSpawnDataIsMoraleChampionOffset] = 0U;
+    }
+    const bool linkedSpw = CallManagedPtrAssignSeh(moduleBase, &tmpl->targetSpawner, targetSpawner);
+    if (extraParam != nullptr) {
+        CallManagedPtrAssignSeh(moduleBase, &tmpl->extraParam, extraParam);
+    }
+    if (!cloned || !linkedSpw) {
+        DestroyRecordedWaveTemplateOnGameThread(moduleBase, *tmpl);
+        return;
+    }
+
+    std::vector<std::unique_ptr<EncounterWaveRecord>> evicted;
+    {
+        std::lock_guard lock(g_purgaWaveMutex);
+        EncounterWaveRecord* targetRec = nullptr;
+        for (auto& rec : g_encounterWaveRecords) {
+            if (rec != nullptr && rec->worldGen == curGen && rec->encMgr.ptr == encMgr) {
+                targetRec = rec.get();
+                break;
+            }
+        }
+        if (targetRec == nullptr) {
+            while (g_encounterWaveRecords.size() >= kMaxTrackedWaveEncounters) {
+                evicted.push_back(std::move(g_encounterWaveRecords.front()));
+                g_encounterWaveRecords.erase(g_encounterWaveRecords.begin());
+            }
+            auto newRec = std::make_unique<EncounterWaveRecord>();
+            newRec->worldGen = curGen;
+            if (!CallManagedPtrAssignSeh(moduleBase, &newRec->encMgr, encMgr)) {
+                DestroyEncounterWaveRecordOnGameThread(moduleBase, *newRec);
+                DestroyRecordedWaveTemplateOnGameThread(moduleBase, *tmpl);
+                return;
+            }
+            targetRec = newRec.get();
+            g_encounterWaveRecords.push_back(std::move(newRec));
+        }
+        if (targetRec->extraWaveInjected ||
+            targetRec->templates.size() >= kPurgaExtraWaveMaxRecordedPerEnc) {
+            DestroyRecordedWaveTemplateOnGameThread(moduleBase, *tmpl);
+        } else {
+            targetRec->templates.push_back(std::move(tmpl));
+        }
+    }
+
+    for (auto& rec : evicted) {
+        if (rec != nullptr) {
+            DestroyEncounterWaveRecordOnGameThread(moduleBase, *rec);
+        }
+    }
+}
+
+bool IsEncounterRunningLive(void* encMgr) noexcept {
+    if (encMgr == nullptr) {
+        return false;
+    }
+    std::int32_t encState = 0;
+    if (!SafeRead(static_cast<const char*>(encMgr) + kEncStateOffset, &encState, sizeof(encState))) {
+        return false;
+    }
+    return encState > 0 && encState != 4 && encState != 6 && encState != 7;
+}
+
+void RecordPurgaEncounterSpawnMetaOnGameThread(std::uintptr_t moduleBase,
+                                               void* encMgr,
+                                               void* spawnedAi,
+                                               const void* spawnData) {
+    if (moduleBase == 0 || encMgr == nullptr || spawnedAi == nullptr || spawnData == nullptr) {
+        return;
+    }
+    const std::uint64_t curGen = g_worldGeneration.load(std::memory_order_relaxed);
+    std::uint64_t aiTypeMask = 0ULL;
+    SafeRead(static_cast<const char*>(spawnData) + kSpawnDataAiTypeOffset,
+             &aiTypeMask, sizeof(aiTypeMask));
+    char labelBuf[128]{};
+    ReadIdStrDataCStrSeh(static_cast<const char*>(spawnData) + kSpawnDataGroupLabelPtrOffset,
+                         labelBuf, sizeof(labelBuf));
+
+    std::vector<std::unique_ptr<EncounterWaveRecord>> evicted;
+    {
+        std::lock_guard lock(g_purgaWaveMutex);
+        EncounterWaveRecord* targetRec = nullptr;
+        for (auto& rec : g_encounterWaveRecords) {
+            if (rec != nullptr && rec->worldGen == curGen && rec->encMgr.ptr == encMgr) {
+                targetRec = rec.get();
+                break;
+            }
+        }
+        if (targetRec == nullptr) {
+            while (g_encounterWaveRecords.size() >= kMaxTrackedWaveEncounters) {
+                evicted.push_back(std::move(g_encounterWaveRecords.front()));
+                g_encounterWaveRecords.erase(g_encounterWaveRecords.begin());
+            }
+            auto newRec = std::make_unique<EncounterWaveRecord>();
+            newRec->worldGen = curGen;
+            if (!CallManagedPtrAssignSeh(moduleBase, &newRec->encMgr, encMgr)) {
+                DestroyEncounterWaveRecordOnGameThread(moduleBase, *newRec);
+                return;
+            }
+            targetRec = newRec.get();
+            g_encounterWaveRecords.push_back(std::move(newRec));
+        }
+        if (!targetRec->extraWaveInjected &&
+            targetRec->spawnedMeta.size() < kPurgaExtraWaveMaxSpawnMetaPerEnc) {
+            SpawnedAiMeta sm{};
+            sm.aiPtr = spawnedAi;
+            sm.aiTypeMask = aiTypeMask;
+            sm.groupLabel = labelBuf;
+            targetRec->spawnedMeta.push_back(std::move(sm));
+        }
+    }
+    for (auto& rec : evicted) {
+        if (rec != nullptr) {
+            DestroyEncounterWaveRecordOnGameThread(moduleBase, *rec);
+        }
+    }
+}
+
+void TryTriggerPurgaExtraWaveOnKillOnGameThread(std::uintptr_t moduleBase,
+                                                void* encMgr,
+                                                void* killedAi) {
+    if (moduleBase == 0 || encMgr == nullptr || killedAi == nullptr) {
+        return;
+    }
+    void* globalEncMgr = g_lastGlobalEncMgr.load(std::memory_order_relaxed);
+    if (globalEncMgr == nullptr || !IsLocalPlayerAliveLive() || !IsEncounterRunningLive(encMgr)) {
+        return;
+    }
+    // Never inject an extra tanda if a Morale Captain is already dead/ending,
+    // or if this kill IS the Morale Champion or a tracked Purga twin itself
+    // (fixes waitAIRemaining(ANY, 0, "") triggering an extra fodder tanda on boss death).
+    std::uint8_t captainDead = 0U;
+    if (SafeRead(static_cast<const char*>(encMgr) + kEncMoraleCaptainDeadOffset,
+                 &captainDead, sizeof(captainDead)) &&
+        captainDead != 0U) {
+        return;
+    }
+    void* moraleChampA = nullptr;
+    void* moraleChampB = nullptr;
+    SafeRead(static_cast<const char*>(encMgr) + kEncMoraleChampionRawPtrOffset,
+             &moraleChampA, sizeof(moraleChampA));
+    SafeRead(static_cast<const char*>(encMgr) + kEncMoraleSpawnDataOffset + 0x18U,
+             &moraleChampB, sizeof(moraleChampB));
+    if (killedAi == moraleChampA || killedAi == moraleChampB ||
+        g_purgaTwins.IsTrackedTwin(killedAi)) {
+        return;
+    }
+
+    const std::uint64_t curGen = g_worldGeneration.load(std::memory_order_relaxed);
+
+    // Snapshot lightweight metadata of recorded templates + killed AI metadata.
+    std::vector<PurgaWaveTemplateMeta> meta;
+    bool killedHasMeta = false;
+    std::uint64_t killedTypeMask = 0ULL;
+    std::string killedGroupLabel;
+    {
+        std::lock_guard lock(g_purgaWaveMutex);
+        for (const auto& rec : g_encounterWaveRecords) {
+            if (rec != nullptr && rec->worldGen == curGen && rec->encMgr.ptr == encMgr) {
+                if (rec->extraWaveInjected || rec->templates.empty()) {
+                    return;
+                }
+                meta.reserve(rec->templates.size());
+                for (const auto& t : rec->templates) {
+                    if (t != nullptr && t->spawnDataInitialized && t->targetSpawner.ptr != nullptr) {
+                        PurgaWaveTemplateMeta m{};
+                        m.aiTypeMask = t->aiTypeMask;
+                        m.groupLabel = t->groupLabel;
+                        m.targetSpawner = t->targetSpawner.ptr;
+                        m.isHeavy = t->isHeavy;
+                        meta.push_back(std::move(m));
+                    } else {
+                        meta.push_back(PurgaWaveTemplateMeta{});
+                    }
+                }
+                for (auto it = rec->spawnedMeta.rbegin(); it != rec->spawnedMeta.rend(); ++it) {
+                    if (it->aiPtr == killedAi) {
+                        killedHasMeta = true;
+                        killedTypeMask = it->aiTypeMask;
+                        killedGroupLabel = it->groupLabel;
+                        break;
+                    }
+                }
+                break;
+            }
+        }
+    }
+    if (meta.empty()) {
+        return;
+    }
+
+    // Inspect active wait objects on encMgr (+0xA60, count +0xA68), recursing
+    // through WaitMultipleConditions (0x0361B318, children at +0xB0/+0xB8) to
+    // inspect both WaitAIRemaining (0x0361B750) and WaitKillCount (0x0361B5E8).
+    void* waitListBase = nullptr;
+    std::int32_t waitListNum = 0;
+    if (!SafeRead(static_cast<const char*>(encMgr) + kEncWaitListPtrOffset,
+                  &waitListBase, sizeof(waitListBase)) ||
+        !SafeRead(static_cast<const char*>(encMgr) + kEncWaitListNumOffset,
+                  &waitListNum, sizeof(waitListNum)) ||
+        waitListBase == nullptr || waitListNum <= 0) {
+        return;
+    }
+    if (waitListNum > 32) {
+        waitListNum = 32;
+    }
+
+    const std::uintptr_t waitAiRemVtbl = moduleBase + kWaitAIRemainingVtableRva;
+    const std::uintptr_t waitMultiVtbl = moduleBase + kWaitMultipleConditionsVtableRva;
+    const std::uintptr_t waitKillCountVtbl = moduleBase + kWaitKillCountVtableRva;
+    PurgaExtraWavePlan chosenPlan{};
+    char chosenLabel[128]{};
+    std::int32_t chosenCurCount = 0;
+    std::int32_t chosenTargetCount = 0;
+    const wchar_t* chosenKind = L"waitAiRem";
+
+    auto inspectWaitObj = [&](auto&& self, void* waitObj, int depth, bool fromMulti) -> bool {
+        if (waitObj == nullptr || depth > 4) {
+            return false;
+        }
+        std::uintptr_t vtbl = 0;
+        if (!SafeRead(waitObj, &vtbl, sizeof(vtbl))) {
+            return false;
+        }
+        if (vtbl == waitMultiVtbl) {
+            void* childListBase = nullptr;
+            std::int32_t childListNum = 0;
+            if (!SafeRead(static_cast<const char*>(waitObj) + kWaitMultiChildrenPtrOffset,
+                          &childListBase, sizeof(childListBase)) ||
+                !SafeRead(static_cast<const char*>(waitObj) + kWaitMultiChildrenNumOffset,
+                          &childListNum, sizeof(childListNum)) ||
+                childListBase == nullptr || childListNum <= 0) {
+                return false;
+            }
+            if (childListNum > 16) {
+                childListNum = 16;
+            }
+            for (std::int32_t ci = 0; ci < childListNum; ++ci) {
+                void* childObj = nullptr;
+                if (SafeRead(static_cast<const char*>(childListBase) +
+                                 static_cast<std::size_t>(ci) * 8U,
+                             &childObj, sizeof(childObj)) &&
+                    childObj != nullptr) {
+                    if (self(self, childObj, depth + 1, true)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+        if (vtbl == waitAiRemVtbl) {
+            std::int32_t curCount = 0;
+            std::int32_t targetRem = 0;
+            if (!SafeRead(static_cast<const char*>(waitObj) + kWaitAiRemListNumOffset,
+                          &curCount, sizeof(curCount)) ||
+                !SafeRead(static_cast<const char*>(waitObj) + kWaitAiRemTargetCountOffset,
+                          &targetRem, sizeof(targetRem))) {
+                return false;
+            }
+            const bool inList = IsEntityInWaitListSeh(waitObj, killedAi);
+            if (!ShouldTriggerPurgaExtraWaveOnKill(false, inList, curCount, targetRem)) {
+                return false;
+            }
+            std::uint64_t waitMask = 0ULL;
+            SafeRead(static_cast<const char*>(waitObj) + kWaitAiRemSpawnMaskOffset,
+                     &waitMask, sizeof(waitMask));
+            char labelBuf[128]{};
+            ReadIdStrDataCStrSeh(static_cast<const char*>(waitObj) + kWaitAiRemGroupLabelPtrOffset,
+                                 labelBuf, sizeof(labelBuf));
+
+            PurgaExtraWavePlan plan = PlanPurgaExtraWave(meta, waitMask, labelBuf);
+            if (!plan.Empty()) {
+                chosenPlan = std::move(plan);
+                strncpy_s(chosenLabel, sizeof(chosenLabel), labelBuf, _TRUNCATE);
+                chosenCurCount = curCount;
+                chosenTargetCount = targetRem;
+                chosenKind = fromMulti ? L"multi/waitAiRem" : L"waitAiRem";
+                return true;
+            }
+            return false;
+        }
+        if (vtbl == waitKillCountVtbl) {
+            if (!killedHasMeta) {
+                return false;
+            }
+            std::int32_t curKills = 0;
+            std::int32_t targetKills = 0;
+            if (!SafeRead(static_cast<const char*>(waitObj) + kWaitKillCountCurOffset,
+                          &curKills, sizeof(curKills)) ||
+                !SafeRead(static_cast<const char*>(waitObj) + kWaitKillCountTargetOffset,
+                          &targetKills, sizeof(targetKills))) {
+                return false;
+            }
+            std::uint64_t waitMask = 0ULL;
+            SafeRead(static_cast<const char*>(waitObj) + kWaitKillCountSpawnMaskOffset,
+                     &waitMask, sizeof(waitMask));
+            char labelBuf[128]{};
+            ReadIdStrDataCStrSeh(
+                static_cast<const char*>(waitObj) + kWaitKillCountGroupLabelPtrOffset,
+                labelBuf, sizeof(labelBuf));
+            const bool matchesKill =
+                MatchesPurgaWaitFilter(waitMask, labelBuf, killedTypeMask, killedGroupLabel);
+            if (!ShouldTriggerPurgaExtraWaveOnKillCount(false, matchesKill, curKills, targetKills)) {
+                return false;
+            }
+            PurgaExtraWavePlan plan = PlanPurgaExtraWave(meta, waitMask, labelBuf);
+            if (!plan.Empty()) {
+                chosenPlan = std::move(plan);
+                strncpy_s(chosenLabel, sizeof(chosenLabel), labelBuf, _TRUNCATE);
+                chosenCurCount = curKills;
+                chosenTargetCount = targetKills;
+                chosenKind = fromMulti ? L"multi/waitKillCount" : L"waitKillCount";
+                return true;
+            }
+            return false;
+        }
+        return false;
+    };
+
+    for (std::int32_t i = 0; i < waitListNum; ++i) {
+        void* waitObj = nullptr;
+        if (!SafeRead(static_cast<const char*>(waitListBase) + static_cast<std::size_t>(i) * 8U,
+                      &waitObj, sizeof(waitObj)) ||
+            waitObj == nullptr) {
+            continue;
+        }
+        if (inspectWaitObj(inspectWaitObj, waitObj, 0, false)) {
+            break;
+        }
+    }
+
+    if (chosenPlan.Empty()) {
+        return;
+    }
+
+    // Respect the engine's own global active-AI / entity pool cap BEFORE committing.
+    if (!CallGlobalEncCanSpawnAiSeh(moduleBase, globalEncMgr, 1)) {
+        return;
+    }
+
+    // Extract clones of the chosen templates and mark encounter as injected.
+    std::vector<std::unique_ptr<PendingExtraWaveSpawn>> immediateItems;
+    std::vector<std::unique_ptr<PendingExtraWaveSpawn>> staggeredItems;
+    const std::uint64_t nowMs = GetTickCount64();
+
+    auto buildPending = [&](const RecordedWaveTemplate& src,
+                            std::uint64_t readyMs) -> std::unique_ptr<PendingExtraWaveSpawn> {
+        if (!src.spawnDataInitialized || src.targetSpawner.ptr == nullptr) {
+            return nullptr;
+        }
+        auto item = std::make_unique<PendingExtraWaveSpawn>();
+        item->worldGen = curGen;
+        item->queuedAtMs = nowMs;
+        item->readyAtMs = readyMs;
+        item->arg6 = src.arg6;
+        item->arg7 = src.arg7;
+        strncpy_s(item->defName, sizeof(item->defName), src.defName, _TRUNCATE);
+        const bool okClone = CloneEncounterSpawnDataSeh(moduleBase, item->spawnDataBuf, src.spawnDataBuf);
+        item->spawnDataInitialized = okClone;
+        if (okClone) {
+            item->spawnDataBuf[kSpawnDataIsMoraleChampionOffset] = 0U;
+        }
+        const bool okEnc = CallManagedPtrAssignSeh(moduleBase, &item->encMgr, encMgr);
+        const bool okSpw = CallManagedPtrAssignSeh(moduleBase, &item->targetSpawner, src.targetSpawner.ptr);
+        if (src.extraParam.ptr != nullptr) {
+            CallManagedPtrAssignSeh(moduleBase, &item->extraParam, src.extraParam.ptr);
+        }
+        if (!okClone || !okEnc || !okSpw) {
+            DestroyPendingExtraWaveSpawnOnGameThread(moduleBase, *item);
+            return nullptr;
+        }
+        return item;
+    };
+
+    {
+        std::lock_guard lock(g_purgaWaveMutex);
+        EncounterWaveRecord* recPtr = nullptr;
+        for (auto& rec : g_encounterWaveRecords) {
+            if (rec != nullptr && rec->worldGen == curGen && rec->encMgr.ptr == encMgr) {
+                recPtr = rec.get();
+                break;
+            }
+        }
+        if (recPtr == nullptr || recPtr->extraWaveInjected) {
+            return;
+        }
+        recPtr->extraWaveInjected = true;
+        for (const std::size_t idx : chosenPlan.immediateIndices) {
+            if (idx < recPtr->templates.size() && recPtr->templates[idx] != nullptr) {
+                if (auto p = buildPending(*recPtr->templates[idx], nowMs)) {
+                    immediateItems.push_back(std::move(p));
+                }
+            }
+        }
+        std::uint64_t step = 1ULL;
+        for (const std::size_t idx : chosenPlan.staggeredIndices) {
+            if (idx < recPtr->templates.size() && recPtr->templates[idx] != nullptr) {
+                if (auto p = buildPending(*recPtr->templates[idx],
+                                          nowMs + step * kPurgaExtraWaveStaggerMs)) {
+                    staggeredItems.push_back(std::move(p));
+                    ++step;
+                }
+            }
+        }
+    }
+
+    unsigned spawnedNow = 0U;
+    for (auto& item : immediateItems) {
+        if (item == nullptr) {
+            continue;
+        }
+        if (CallGlobalEncCanSpawnAiSeh(moduleBase, globalEncMgr, 1)) {
+            void* ai = SpawnExtraWaveDemonOnGameThread(
+                moduleBase, item->encMgr.ptr, item->spawnDataBuf,
+                item->targetSpawner.ptr, item->extraParam.ptr, item->arg6, item->arg7);
+            if (ai != nullptr) {
+                ++spawnedNow;
+                g_purgaExtraWaveDemonsSpawned.fetch_add(1U, std::memory_order_relaxed);
+            }
+        }
+        DestroyPendingExtraWaveSpawnOnGameThread(moduleBase, *item);
+    }
+
+    const unsigned staggeredCount = static_cast<unsigned>(staggeredItems.size());
+    std::vector<std::unique_ptr<PendingExtraWaveSpawn>> evictedPending;
+    if (!staggeredItems.empty()) {
+        std::lock_guard lock(g_purgaWaveMutex);
+        for (auto& item : staggeredItems) {
+            if (g_pendingExtraWaveSpawns.size() >= kMaxPendingExtraWaveSpawns) {
+                evictedPending.push_back(std::move(g_pendingExtraWaveSpawns.front()));
+                g_pendingExtraWaveSpawns.erase(g_pendingExtraWaveSpawns.begin());
+            }
+            g_pendingExtraWaveSpawns.push_back(std::move(item));
+        }
+        g_pendingExtraWaveCount.store(g_pendingExtraWaveSpawns.size(), std::memory_order_relaxed);
+    }
+    for (auto& ev : evictedPending) {
+        if (ev != nullptr) {
+            DestroyPendingExtraWaveSpawnOnGameThread(moduleBase, *ev);
+        }
+    }
+
+    const unsigned waveNum =
+        g_purgaExtraWavesTriggered.fetch_add(1U, std::memory_order_relaxed) + 1U;
+    char encNameBuf[160]{};
+    CallEntityGetNameSeh(encMgr, encNameBuf, sizeof(encNameBuf));
+    wchar_t line[448]{};
+    swprintf_s(line,
+               L"[purga-wave] extra tanda #%u triggered (%s)! enc='%S' (0x%p) waitLabel='%S' cur=%d->tgt=%d immediate=%u staggered=%u",
+               waveNum, chosenKind,
+               encNameBuf[0] ? encNameBuf : "(unnamed)",
+               encMgr,
+               chosenLabel[0] ? chosenLabel : "(any)",
+               chosenCurCount, chosenTargetCount, spawnedNow, staggeredCount);
+    LogLine(line);
+}
+
+void PumpPendingPurgaExtraWaveSpawnsOnGameThread(void* globalEncMgr) {
+    const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    const std::uint64_t curGen = g_worldGeneration.load(std::memory_order_relaxed);
+    const std::uint64_t nowMs = GetTickCount64();
+    const bool allowActive =
+        g_storyModeActive.load(std::memory_order_relaxed) &&
+        g_purgaModeActive.load(std::memory_order_relaxed);
+
+    // Prune stale encounter wave records on world transitions / dead encMgrs.
+    std::vector<std::unique_ptr<EncounterWaveRecord>> staleRecs;
+    {
+        std::lock_guard lock(g_purgaWaveMutex);
+        auto it = g_encounterWaveRecords.begin();
+        while (it != g_encounterWaveRecords.end()) {
+            EncounterWaveRecord* r = it->get();
+            if (r == nullptr || !allowActive || r->worldGen != curGen || r->encMgr.ptr == nullptr) {
+                staleRecs.push_back(std::move(*it));
+                it = g_encounterWaveRecords.erase(it);
+            } else {
+                ++it;
+            }
+        }
+    }
+    for (auto& r : staleRecs) {
+        if (r != nullptr) {
+            DestroyEncounterWaveRecordOnGameThread(moduleBase, *r);
+        }
+    }
+
+    if (g_pendingExtraWaveCount.load(std::memory_order_relaxed) == 0U ||
+        tl_inPurgaExtraWaveSpawn || tl_inPurgaTwinSpawn) {
+        return;
+    }
+
+    std::vector<std::unique_ptr<PendingExtraWaveSpawn>> toDrop;
+    std::unique_ptr<PendingExtraWaveSpawn> toSpawnNow;
+    {
+        std::lock_guard lock(g_purgaWaveMutex);
+        auto it = g_pendingExtraWaveSpawns.begin();
+        while (it != g_pendingExtraWaveSpawns.end()) {
+            PendingExtraWaveSpawn* p = it->get();
+            if (p == nullptr) {
+                it = g_pendingExtraWaveSpawns.erase(it);
+                continue;
+            }
+            const bool expired =
+                (nowMs >= p->queuedAtMs && (nowMs - p->queuedAtMs) >= kPurgaExtraWaveMaxRetryMs);
+            std::uint8_t captainDead = 0U;
+            const bool encStopped =
+                (p->encMgr.ptr == nullptr) || !IsEncounterRunningLive(p->encMgr.ptr) ||
+                (SafeRead(static_cast<const char*>(p->encMgr.ptr) + kEncMoraleCaptainDeadOffset,
+                          &captainDead, sizeof(captainDead)) &&
+                 captainDead != 0U);
+            if (!allowActive || p->worldGen != curGen || encStopped ||
+                p->targetSpawner.ptr == nullptr ||
+                !p->spawnDataInitialized || expired) {
+                toDrop.push_back(std::move(*it));
+                it = g_pendingExtraWaveSpawns.erase(it);
+                continue;
+            }
+            if (toSpawnNow == nullptr && nowMs >= p->readyAtMs && globalEncMgr != nullptr &&
+                IsLocalPlayerAliveLive() &&
+                CallGlobalEncCanSpawnAiSeh(moduleBase, globalEncMgr, 1)) {
+                // Spawn at most ONE staggered demon per tick for smooth pacing.
+                toSpawnNow = std::move(*it);
+                it = g_pendingExtraWaveSpawns.erase(it);
+                continue;
+            }
+            ++it;
+        }
+        g_pendingExtraWaveCount.store(g_pendingExtraWaveSpawns.size(), std::memory_order_relaxed);
+    }
+
+    for (auto& d : toDrop) {
+        if (d != nullptr) {
+            DestroyPendingExtraWaveSpawnOnGameThread(moduleBase, *d);
+        }
+    }
+    if (toSpawnNow != nullptr) {
+        void* ai = SpawnExtraWaveDemonOnGameThread(
+            moduleBase, toSpawnNow->encMgr.ptr, toSpawnNow->spawnDataBuf,
+            toSpawnNow->targetSpawner.ptr, toSpawnNow->extraParam.ptr,
+            toSpawnNow->arg6, toSpawnNow->arg7);
+        if (ai != nullptr) {
+            g_purgaExtraWaveDemonsSpawned.fetch_add(1U, std::memory_order_relaxed);
+        }
+        DestroyPendingExtraWaveSpawnOnGameThread(moduleBase, *toSpawnNow);
+    }
+}
+
+// Read-only diagnostic logger for idGlobalEncounterManager::UpdateAudio state
+// transitions (logs ONLY on actual state changes, capped per world generation,
+// zero writes/hooks to Wwise or game audio).
+struct GlobalAudioDiagSnapshot {
+    std::uint8_t inCombatAudio = 0U;
+    std::uint8_t inFallbackAudio = 0U;
+    void* combatEnc = nullptr;
+    void* fallbackEnc = nullptr;
+    void* soundEventDecl = nullptr;
+    void* combatStateDecl = nullptr;
+    void* musicStateDecl = nullptr;
+};
+
+bool ReadGlobalAudioSnapshotSeh(void* globalEncMgr, GlobalAudioDiagSnapshot* out) noexcept {
+    if (globalEncMgr == nullptr || out == nullptr) {
+        return false;
+    }
+    const auto* base = static_cast<const char*>(globalEncMgr);
+    __try {
+        out->inCombatAudio = *reinterpret_cast<const std::uint8_t*>(base + kGlobalEncInCombatAudioOffset);
+        out->inFallbackAudio = *reinterpret_cast<const std::uint8_t*>(base + kGlobalEncInFallbackAudioOffset);
+        out->combatEnc = *reinterpret_cast<void* const*>(base + kGlobalEncCombatEncRawPtrOffset);
+        out->fallbackEnc = *reinterpret_cast<void* const*>(base + kGlobalEncFallbackEncRawPtrOffset);
+        out->soundEventDecl = *reinterpret_cast<void* const*>(base + kGlobalEncSoundEventDeclOffset);
+        out->combatStateDecl = *reinterpret_cast<void* const*>(base + kGlobalEncCombatStateDeclOffset);
+        out->musicStateDecl = *reinterpret_cast<void* const*>(base + kGlobalEncMusicStateDeclOffset);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void LogGlobalAudioDiagOnChange(void* globalEncMgr) {
+    if (globalEncMgr == nullptr || !g_storyModeActive.load(std::memory_order_relaxed)) {
+        g_activeEncounterRunning.store(false, std::memory_order_relaxed);
+        return;
+    }
+    GlobalAudioDiagSnapshot cur{};
+    if (!ReadGlobalAudioSnapshotSeh(globalEncMgr, &cur)) {
+        return;
+    }
+    std::int32_t cSt = -1;
+    std::int32_t fSt = -1;
+    if (cur.combatEnc != nullptr) {
+        SafeRead(static_cast<const char*>(cur.combatEnc) + kEncStateOffset, &cSt, sizeof(cSt));
+    }
+    if (cur.fallbackEnc != nullptr) {
+        SafeRead(static_cast<const char*>(cur.fallbackEnc) + kEncStateOffset, &fSt, sizeof(fSt));
+    }
+    const bool encLive = (cur.inCombatAudio != 0U || cur.inFallbackAudio != 0U) ||
+                         (cSt == 1 || fSt == 1);
+    g_activeEncounterRunning.store(encLive, std::memory_order_relaxed);
+
+    if (!g_purgaModeActive.load(std::memory_order_relaxed)) {
+        return;
+    }
+    static std::uint64_t s_lastWorldGen = 0ULL;
+    static bool s_hasPrev = false;
+    static GlobalAudioDiagSnapshot s_prev{};
+    static unsigned s_loggedInGen = 0U;
+
+    const std::uint64_t curGen = g_worldGeneration.load(std::memory_order_relaxed);
+    if (curGen != s_lastWorldGen) {
+        s_lastWorldGen = curGen;
+        s_hasPrev = false;
+        s_loggedInGen = 0U;
+    }
+    if (s_hasPrev &&
+        cur.inCombatAudio == s_prev.inCombatAudio &&
+        cur.inFallbackAudio == s_prev.inFallbackAudio &&
+        cur.combatEnc == s_prev.combatEnc &&
+        cur.fallbackEnc == s_prev.fallbackEnc &&
+        cur.musicStateDecl == s_prev.musicStateDecl &&
+        cur.combatStateDecl == s_prev.combatStateDecl) {
+        return;
+    }
+    s_prev = cur;
+    s_hasPrev = true;
+    if (s_loggedInGen >= 120U) {
+        return;
+    }
+    ++s_loggedInGen;
+
+    char combatEncName[128]{};
+    std::int32_t combatEncState = cSt;
+    std::int32_t combatEncInt = -1;
+    if (cur.combatEnc != nullptr) {
+        CallEntityGetNameSeh(cur.combatEnc, combatEncName, sizeof(combatEncName));
+        SafeRead(static_cast<const char*>(cur.combatEnc) + kEncCombatIntensityOffset,
+                 &combatEncInt, sizeof(combatEncInt));
+    }
+    char fallbackEncName[128]{};
+    std::int32_t fallbackEncState = fSt;
+    std::int32_t fallbackEncInt = -1;
+    if (cur.fallbackEnc != nullptr) {
+        CallEntityGetNameSeh(cur.fallbackEnc, fallbackEncName, sizeof(fallbackEncName));
+        SafeRead(static_cast<const char*>(cur.fallbackEnc) + kEncFallbackIntensityOffset,
+                 &fallbackEncInt, sizeof(fallbackEncInt));
+    }
+    const std::wstring musicName = TryReadDeclName(cur.musicStateDecl);
+    const std::wstring combatStName = TryReadDeclName(cur.combatStateDecl);
+
+    wchar_t line[512]{};
+    swprintf_s(line,
+               L"[audio-diag] inCombat=%u inFallback=%u combatEnc='%S'(st=%d,ci=%d) fallbackEnc='%S'(st=%d,fi=%d) music='%ls' combatSt='%ls'",
+               static_cast<unsigned>(cur.inCombatAudio),
+               static_cast<unsigned>(cur.inFallbackAudio),
+               combatEncName[0] ? combatEncName : "(none)",
+               combatEncState, combatEncInt,
+               fallbackEncName[0] ? fallbackEncName : "(none)",
+               fallbackEncState, fallbackEncInt,
+               musicName.empty() ? L"(none)" : musicName.c_str(),
+               combatStName.empty() ? L"(none)" : combatStName.c_str());
+    LogLine(line);
+}
+
+void EnqueuePendingPurgaTwinSpawnOnGameThread(std::uintptr_t moduleBase,
+                                              std::unique_ptr<PendingPurgaTwinSpawn> item) {
+    if (item == nullptr) {
+        return;
+    }
+    std::unique_ptr<PendingPurgaTwinSpawn> evicted;
+    {
+        std::lock_guard lock(g_pendingTwinMutex);
+        if (g_pendingTwinSpawns.size() >= kMaxPendingPurgaTwins) {
+            evicted = std::move(g_pendingTwinSpawns.front());
+            g_pendingTwinSpawns.erase(g_pendingTwinSpawns.begin());
+        }
+        g_pendingTwinSpawns.push_back(std::move(item));
+        g_pendingTwinCount.store(g_pendingTwinSpawns.size(), std::memory_order_relaxed);
+    }
+    if (evicted != nullptr) {
+        DestroyPendingTwinSpawnOnGameThread(moduleBase, *evicted);
+    }
+}
+
+void ScanLateInjectMoraleTwinCatchupOnGameThread(void* globalEncMgr, void* mapInstance) {
+    if (!g_storyModeActive.load(std::memory_order_relaxed) ||
+        !g_purgaModeActive.load(std::memory_order_relaxed) ||
+        tl_inPurgaTwinSpawn || tl_inPurgaExtraWaveSpawn ||
+        !IsLocalPlayerAliveLive()) {
+        return;
+    }
+    const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    if (moduleBase == 0) {
+        return;
+    }
+    const std::uint64_t curGen = g_worldGeneration.load(std::memory_order_relaxed);
+
+    static std::uint64_t s_lastGen = 0ULL;
+    static std::unordered_set<void*> s_seenLateMoraleEncs;
+    if (curGen != s_lastGen) {
+        s_lastGen = curGen;
+        s_seenLateMoraleEncs.clear();
+    }
+
+    if (mapInstance == nullptr) {
+        SafeRead(reinterpret_cast<const void*>(moduleBase + kMapInstancePtrRva),
+                 &mapInstance, sizeof(mapInstance));
+    }
+
+    std::vector<void*> candidates;
+    candidates.reserve(20);
+    auto addCandidate = [&](void* enc) {
+        if (enc != nullptr &&
+            std::find(candidates.begin(), candidates.end(), enc) == candidates.end()) {
+            candidates.push_back(enc);
+        }
+    };
+    if (globalEncMgr != nullptr) {
+        void* cEnc = nullptr;
+        void* fEnc = nullptr;
+        SafeRead(static_cast<const char*>(globalEncMgr) + kGlobalEncCombatEncRawPtrOffset,
+                 &cEnc, sizeof(cEnc));
+        SafeRead(static_cast<const char*>(globalEncMgr) + kGlobalEncFallbackEncRawPtrOffset,
+                 &fEnc, sizeof(fEnc));
+        addCandidate(cEnc);
+        addCandidate(fEnc);
+    }
+    if (mapInstance != nullptr) {
+        void* listPtr = nullptr;
+        std::int32_t listNum = 0;
+        if (SafeRead(static_cast<const char*>(mapInstance) + kMapEncManagersPtrOffset,
+                     &listPtr, sizeof(listPtr)) &&
+            SafeRead(static_cast<const char*>(mapInstance) + kMapEncManagersNumOffset,
+                     &listNum, sizeof(listNum)) &&
+            listPtr != nullptr && listNum > 0) {
+            if (listNum > 64) {
+                listNum = 64;
+            }
+            for (std::int32_t i = 0; i < listNum; ++i) {
+                void* enc = nullptr;
+                if (SafeRead(static_cast<const char*>(listPtr) +
+                                 static_cast<std::size_t>(i) * 0x20U + 0x08U,
+                             &enc, sizeof(enc))) {
+                    addCandidate(enc);
+                }
+            }
+        }
+    }
+
+    for (void* encMgr : candidates) {
+        if (s_seenLateMoraleEncs.contains(encMgr) || !IsEncounterRunningLive(encMgr)) {
+            continue;
+        }
+        std::uint8_t captainDead = 0U;
+        if (SafeRead(static_cast<const char*>(encMgr) + kEncMoraleCaptainDeadOffset,
+                     &captainDead, sizeof(captainDead)) &&
+            captainDead != 0U) {
+            continue;
+        }
+        void* champAi = nullptr;
+        SafeRead(static_cast<const char*>(encMgr) + kEncMoraleChampionRawPtrOffset,
+                 &champAi, sizeof(champAi));
+        if (champAi == nullptr) {
+            SafeRead(static_cast<const char*>(encMgr) + kEncMoraleSpawnDataOffset + 0x18U,
+                     &champAi, sizeof(champAi));
+        }
+        if (champAi == nullptr || !IsTwinAliveLive(champAi)) {
+            continue;
+        }
+
+        s_seenLateMoraleEncs.insert(encMgr);
+
+        if (!g_purgaTwins.GetTwinsForEncounter(encMgr, nullptr).empty() ||
+            g_purgaTwins.IsTrackedTwin(champAi)) {
+            continue;
+        }
+        {
+            std::lock_guard lock(g_pendingTwinMutex);
+            bool alreadyPending = false;
+            for (const auto& p : g_pendingTwinSpawns) {
+                if (p != nullptr && p->origAi.ptr == champAi) {
+                    alreadyPending = true;
+                    break;
+                }
+            }
+            if (alreadyPending) {
+                continue;
+            }
+        }
+
+        char origDef[256]{};
+        char origInst[256]{};
+        if (!ShouldClonePurgaEntity(champAi, false, false, L"late-morale",
+                                    origDef, sizeof(origDef), origInst, sizeof(origInst))) {
+            continue;
+        }
+
+        const char* spawnDataPtr = static_cast<const char*>(encMgr) + kEncMoraleSpawnDataOffset;
+        void* spawner = nullptr;
+        SafeRead(spawnDataPtr + 0xC8U, &spawner, sizeof(spawner));
+        if (spawner == nullptr) {
+            continue;
+        }
+
+        auto pending = std::make_unique<PendingPurgaTwinSpawn>();
+        pending->isEncounterSpawn = true;
+        pending->worldGen = curGen;
+        pending->queuedAtMs = GetTickCount64();
+        pending->isEmpowered = false;
+        pending->empoweredType = -1;
+        pending->isMoraleChampion = true;
+        strncpy_s(pending->origDef, sizeof(pending->origDef), origDef, _TRUNCATE);
+        strncpy_s(pending->origInst, sizeof(pending->origInst), origInst, _TRUNCATE);
+        pending->hasOrigPos =
+            (GetEntityOriginSeh(moduleBase, spawner, pending->origPos) &&
+             IsNonZeroOrigin(pending->origPos)) ||
+            (GetEntityOriginSeh(moduleBase, champAi, pending->origPos) &&
+             IsNonZeroOrigin(pending->origPos));
+        float maxHp = -1.0F;
+        if (SafeRead(static_cast<const char*>(champAi) + BurnEngine::kMaxHealthFieldOffset,
+                     &maxHp, sizeof(maxHp)) &&
+            std::isfinite(maxHp) && maxHp > 0.0F) {
+            pending->initialHp = maxHp;
+        }
+
+        const bool cloned = CloneEncounterSpawnDataSeh(moduleBase, pending->spawnDataBuf, spawnDataPtr);
+        pending->spawnDataInitialized = cloned;
+        if (cloned) {
+            pending->spawnDataBuf[kSpawnDataIsMoraleChampionOffset] = 1U;
+        }
+        const bool linkedOrig = CallManagedPtrAssignSeh(moduleBase, &pending->origAi, champAi);
+        const bool linkedSpw = CallManagedPtrAssignSeh(moduleBase, &pending->targetSpawner, spawner);
+        const bool linkedEnc = CallManagedPtrAssignSeh(moduleBase, &pending->encMgr, encMgr);
+        if (cloned && linkedOrig && linkedSpw && linkedEnc) {
+            wchar_t line[384]{};
+            swprintf_s(line,
+                       L"[purga] late-inject/checkpoint catch-up queued delayed twin: def='%S' orig='%S' enc=0x%p",
+                       origDef[0] ? origDef : "(none)",
+                       origInst[0] ? origInst : "(unnamed)",
+                       encMgr);
+            LogLine(line);
+            EnqueuePendingPurgaTwinSpawnOnGameThread(moduleBase, std::move(pending));
+        } else {
+            DestroyPendingTwinSpawnOnGameThread(moduleBase, *pending);
+        }
+    }
+}
+
+void __fastcall SlotDetour_GlobalEncUpdate(void* globalEncMgr, void* mapInstance) {
+    if (globalEncMgr != nullptr) {
+        g_lastGlobalEncMgr.store(globalEncMgr, std::memory_order_relaxed);
+    }
+    reinterpret_cast<GlobalEncUpdateFn>(g_trampolineGlobalEncUpdate)(globalEncMgr, mapInstance);
+    LogGlobalAudioDiagOnChange(globalEncMgr);
+    ScanLateInjectMoraleTwinCatchupOnGameThread(globalEncMgr, mapInstance);
+    PumpPendingPurgaTwinSpawnsOnGameThread();
+    PumpPendingPurgaExtraWaveSpawnsOnGameThread(globalEncMgr);
+}
+
 void* __fastcall SlotDetour_SpawnAIInternal(void* encMgr,
                                             void* spawnData,
                                             void* targetSpawner,
@@ -4383,7 +8550,7 @@ void* __fastcall SlotDetour_SpawnAIInternal(void* encMgr,
     const bool prevInEnc = tl_inEncounterSpawnAi;
     tl_inEncounterSpawnAi = true;
     void* originalAi = original(encMgr, spawnData, targetSpawner, extraParam, spawnFlags, arg6, arg7);
-    if (originalAi == nullptr || tl_inPurgaTwinSpawn) {
+    if (originalAi == nullptr || tl_inPurgaTwinSpawn || tl_inPurgaExtraWaveSpawn) {
         tl_inEncounterSpawnAi = prevInEnc;
         return originalAi;
     }
@@ -4397,72 +8564,90 @@ void* __fastcall SlotDetour_SpawnAIInternal(void* encMgr,
         return originalAi;
     }
 
-    const bool isEmpowered = (tl_empoweredSpawnDepth > 0 && tl_empoweredType != 0);
+    const bool isEmpowered = (tl_empoweredSpawnDepth > 0 && tl_empoweredType >= 0);
+    const std::int32_t capturedEmpType = isEmpowered ? tl_empoweredType : -1;
+    std::uint8_t moraleChampByte = 0U;
+    SafeRead(static_cast<const char*>(spawnData) + kSpawnDataIsMoraleChampionOffset,
+             &moraleChampByte, sizeof(moraleChampByte));
+    const bool isMoraleChampion = (moraleChampByte != 0U) || (isEmpowered && capturedEmpType == 0);
+
     char origDef[256]{};
     char origInst[256]{};
+    const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
     if (!ShouldClonePurgaEntity(originalAi, isEmpowered, false, L"enc",
                                 origDef, sizeof(origDef), origInst, sizeof(origInst))) {
+        // Record spawn metadata for all encounter spawns (enables WaitKillCount
+        // matching even for excluded types like Hell Tanks) and clone eligible
+        // regular combat demons as Purga v4 Extra Wave ("una tanda mas") templates.
+        if (encMgr != nullptr) {
+            RecordPurgaEncounterSpawnMetaOnGameThread(moduleBase, encMgr, originalAi, spawnData);
+            if (IsEligibleForPurgaExtraWave(origDef[0] ? origDef : origInst,
+                                            isEmpowered, isMoraleChampion)) {
+                RecordPurgaExtraWaveTemplateOnGameThread(
+                    moduleBase, encMgr, spawnData, targetSpawner, extraParam, arg6, arg7,
+                    origDef[0] ? origDef : origInst);
+            }
+        }
         tl_inEncounterSpawnAi = prevInEnc;
         return originalAi;
     }
 
-    tl_inPurgaTwinSpawn = true;
-    std::int32_t savedMaxCount = 0;
-    std::int32_t savedBoundsTest = 0;
-    std::int32_t savedSpawnCount = 0;
-    const bool swappedMax = SwapTargetSpawnerInt32Seh(
-        targetSpawner, kTargetSpawnMaxCountOffset, 0, &savedMaxCount);
-    const bool swappedBounds = SwapTargetSpawnerInt32Seh(
-        targetSpawner, kTargetSpawnBoundsTestOffset, 0, &savedBoundsTest);
-    const bool hasSavedSpawnCount = SafeRead(
-        static_cast<const char*>(targetSpawner) + kTargetSpawnCountOffset,
-        &savedSpawnCount, sizeof(savedSpawnCount));
+    auto pending = std::make_unique<PendingPurgaTwinSpawn>();
+    pending->isEncounterSpawn = true;
+    pending->worldGen = g_worldGeneration.load(std::memory_order_relaxed);
+    pending->queuedAtMs = GetTickCount64();
+    pending->arg6 = arg6;
+    pending->arg7 = arg7;
+    pending->isEmpowered = isEmpowered;
+    pending->empoweredType = capturedEmpType;
+    pending->isMoraleChampion = isMoraleChampion;
+    strncpy_s(pending->origDef, sizeof(pending->origDef), origDef, _TRUNCATE);
+    strncpy_s(pending->origInst, sizeof(pending->origInst), origInst, _TRUNCATE);
 
-    // spawnFlags = 0 skips cooldown check (r8b) and sight/cooldown gate (0x1413c5ec0);
-    // zeroing maxSpawnCount & boundsTestType lets the twin spawn immediately from the
-    // exact same navmesh-valid spawner and encounter manager.
-    void* twinAi = CallSpawnAiInternalSeh(
-        g_trampolineSpawnAi, encMgr, spawnData, targetSpawner, extraParam, 0ULL, arg6, arg7);
+    // Capture reference position from targetSpawner (always valid at frame 0,
+    // avoiding uninitialized (0,0,0) physics origin on freshly spawned AI).
+    pending->hasOrigPos =
+        (GetEntityOriginSeh(moduleBase, targetSpawner, pending->origPos) &&
+         IsNonZeroOrigin(pending->origPos)) ||
+        (GetEntityOriginSeh(moduleBase, originalAi, pending->origPos) &&
+         IsNonZeroOrigin(pending->origPos));
+    float maxHp = -1.0F;
+    if (SafeRead(static_cast<const char*>(originalAi) + BurnEngine::kMaxHealthFieldOffset,
+                 &maxHp, sizeof(maxHp)) &&
+        std::isfinite(maxHp) && maxHp > 0.0F) {
+        pending->initialHp = maxHp;
+    }
 
-    if (swappedBounds) {
-        RestoreTargetSpawnerInt32Seh(targetSpawner, kTargetSpawnBoundsTestOffset, savedBoundsTest);
+    const bool cloned = CloneEncounterSpawnDataSeh(moduleBase, pending->spawnDataBuf, spawnData);
+    pending->spawnDataInitialized = cloned;
+    const bool linkedOrig = CallManagedPtrAssignSeh(moduleBase, &pending->origAi, originalAi);
+    const bool linkedSpw = CallManagedPtrAssignSeh(moduleBase, &pending->targetSpawner, targetSpawner);
+    const bool linkedEnc = CallManagedPtrAssignSeh(moduleBase, &pending->encMgr, encMgr);
+    if (extraParam != nullptr) {
+        CallManagedPtrAssignSeh(moduleBase, &pending->extraParam, extraParam);
     }
-    if (swappedMax) {
-        RestoreTargetSpawnerInt32Seh(targetSpawner, kTargetSpawnMaxCountOffset, savedMaxCount);
-    }
-    if (hasSavedSpawnCount) {
-        RestoreTargetSpawnerInt32Seh(targetSpawner, kTargetSpawnCountOffset, savedSpawnCount);
-    }
-    const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
-    CallManagedPtrAssignSeh(moduleBase,
-                            static_cast<char*>(targetSpawner) + kTargetSpawnLastEntityOffset,
-                            originalAi);
-    tl_inPurgaTwinSpawn = false;
+
     tl_inEncounterSpawnAi = prevInEnc;
 
-    if (twinAi != nullptr) {
-        if (isEmpowered) {
-            tl_pendingEmpoweredTwin = twinAi;
-        }
-        char twinInst[256]{};
-        CallEntityGetNameSeh(twinAi, twinInst, sizeof(twinInst));
-        const unsigned count = g_purgaTwinsSpawned.fetch_add(1, std::memory_order_relaxed) + 1U;
+    if (cloned && linkedOrig && linkedSpw && linkedEnc) {
         wchar_t line[384]{};
         swprintf_s(line,
-                   L"[purga] twin #%u spawned (enc)! def='%S' orig='%S' twin='%S' empowered=%d",
-                   count,
+                   L"[purga] queued delayed twin (enc, >=%llums & >=%.1fm): def='%S' orig='%S' empowered=%d",
+                   static_cast<unsigned long long>(kPurgaTwinMinDelayMs),
+                   static_cast<double>(kPurgaTwinClearanceMeters),
                    origDef[0] ? origDef : "(none)",
                    origInst[0] ? origInst : "(unnamed)",
-                   twinInst[0] ? twinInst : "(unnamed)",
                    isEmpowered ? 1 : 0);
         LogLine(line);
+        EnqueuePendingPurgaTwinSpawnOnGameThread(moduleBase, std::move(pending));
     } else {
+        DestroyPendingTwinSpawnOnGameThread(moduleBase, *pending);
         wchar_t line[320]{};
         swprintf_s(line,
-                   L"[purga] twin spawn returned null (enc) for def='%S' orig='%S' (empowered=%d)",
+                   L"[purga] delayed twin enqueue failed (enc, cloned=%d) for def='%S' orig='%S'",
+                   cloned ? 1 : 0,
                    origDef[0] ? origDef : "(none)",
-                   origInst[0] ? origInst : "(unnamed)",
-                   isEmpowered ? 1 : 0);
+                   origInst[0] ? origInst : "(unnamed)");
         LogLine(line);
     }
 
@@ -4480,7 +8665,7 @@ void* __fastcall SlotDetour_TargetSpawnEntity(void* targetSpawner,
     auto original = reinterpret_cast<TargetSpawnEntityFn>(g_trampolineTargetSpawn);
     void* originalAi = original(targetSpawner, spawnIndex, spawnGroup, overrideSpawner, flag);
     if (originalAi == nullptr || targetSpawner == nullptr ||
-        tl_inPurgaTwinSpawn || tl_inEncounterSpawnAi) {
+        tl_inPurgaTwinSpawn || tl_inPurgaExtraWaveSpawn || tl_inEncounterSpawnAi) {
         return originalAi;
     }
     if (!g_purgaModeActive.load(std::memory_order_relaxed) &&
@@ -4491,7 +8676,8 @@ void* __fastcall SlotDetour_TargetSpawnEntity(void* targetSpawner,
         return originalAi;
     }
 
-    const bool isEmpowered = (tl_empoweredSpawnDepth > 0 && tl_empoweredType != 0);
+    const bool isEmpowered = (tl_empoweredSpawnDepth > 0 && tl_empoweredType >= 0);
+    const std::int32_t capturedEmpType = isEmpowered ? tl_empoweredType : -1;
     char origDef[256]{};
     char origInst[256]{};
     if (!ShouldClonePurgaEntity(originalAi, isEmpowered, true, L"direct",
@@ -4499,58 +8685,52 @@ void* __fastcall SlotDetour_TargetSpawnEntity(void* targetSpawner,
         return originalAi;
     }
 
-    tl_inPurgaTwinSpawn = true;
-    std::int32_t savedMaxCount = 0;
-    std::int32_t savedBoundsTest = 0;
-    std::int32_t savedSpawnCount = 0;
-    const bool swappedMax = SwapTargetSpawnerInt32Seh(
-        targetSpawner, kTargetSpawnMaxCountOffset, 0, &savedMaxCount);
-    const bool swappedBounds = SwapTargetSpawnerInt32Seh(
-        targetSpawner, kTargetSpawnBoundsTestOffset, 0, &savedBoundsTest);
-    const bool hasSavedSpawnCount = SafeRead(
-        static_cast<const char*>(targetSpawner) + kTargetSpawnCountOffset,
-        &savedSpawnCount, sizeof(savedSpawnCount));
-
-    void* twinAi = CallTargetSpawnEntitySeh(
-        g_trampolineTargetSpawn, targetSpawner, spawnIndex, spawnGroup, overrideSpawner, flag);
-
-    if (swappedBounds) {
-        RestoreTargetSpawnerInt32Seh(targetSpawner, kTargetSpawnBoundsTestOffset, savedBoundsTest);
-    }
-    if (swappedMax) {
-        RestoreTargetSpawnerInt32Seh(targetSpawner, kTargetSpawnMaxCountOffset, savedMaxCount);
-    }
-    if (hasSavedSpawnCount) {
-        RestoreTargetSpawnerInt32Seh(targetSpawner, kTargetSpawnCountOffset, savedSpawnCount);
-    }
-    // Restore targetSpawner->lastSpawnedEntity (+0x6F8) back to originalAi so any
-    // cineractive / map script reading lastSpawnedEntity still tracks the original boss.
     const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
-    CallManagedPtrAssignSeh(moduleBase,
-                            static_cast<char*>(targetSpawner) + kTargetSpawnLastEntityOffset,
-                            originalAi);
-    tl_inPurgaTwinSpawn = false;
+    auto pending = std::make_unique<PendingPurgaTwinSpawn>();
+    pending->isEncounterSpawn = false;
+    pending->worldGen = g_worldGeneration.load(std::memory_order_relaxed);
+    pending->queuedAtMs = GetTickCount64();
+    pending->rawSpawnNotify = spawnGroup;
+    pending->spawnIndex = spawnIndex;
+    pending->directFlag = flag;
+    pending->isEmpowered = isEmpowered;
+    pending->empoweredType = capturedEmpType;
+    strncpy_s(pending->origDef, sizeof(pending->origDef), origDef, _TRUNCATE);
+    strncpy_s(pending->origInst, sizeof(pending->origInst), origInst, _TRUNCATE);
 
-    if (twinAi != nullptr) {
-        if (isEmpowered) {
-            tl_pendingEmpoweredTwin = twinAi;
-        }
-        char twinInst[256]{};
-        CallEntityGetNameSeh(twinAi, twinInst, sizeof(twinInst));
-        const unsigned count = g_purgaTwinsSpawned.fetch_add(1, std::memory_order_relaxed) + 1U;
+    pending->hasOrigPos =
+        (GetEntityOriginSeh(moduleBase, targetSpawner, pending->origPos) &&
+         IsNonZeroOrigin(pending->origPos)) ||
+        (GetEntityOriginSeh(moduleBase, originalAi, pending->origPos) &&
+         IsNonZeroOrigin(pending->origPos));
+    float maxHp = -1.0F;
+    if (SafeRead(static_cast<const char*>(originalAi) + BurnEngine::kMaxHealthFieldOffset,
+                 &maxHp, sizeof(maxHp)) &&
+        std::isfinite(maxHp) && maxHp > 0.0F) {
+        pending->initialHp = maxHp;
+    }
+
+    const bool linkedOrig = CallManagedPtrAssignSeh(moduleBase, &pending->origAi, originalAi);
+    const bool linkedSpw = CallManagedPtrAssignSeh(moduleBase, &pending->targetSpawner, targetSpawner);
+    if (overrideSpawner != nullptr) {
+        CallManagedPtrAssignSeh(moduleBase, &pending->overrideSpawner, overrideSpawner);
+    }
+
+    if (linkedOrig && linkedSpw) {
         wchar_t line[384]{};
         swprintf_s(line,
-                   L"[purga] twin #%u spawned (direct)! def='%S' orig='%S' twin='%S' empowered=%d",
-                   count,
+                   L"[purga] queued delayed twin (direct, >=%llums & >=%.1fm): def='%S' orig='%S'",
+                   static_cast<unsigned long long>(kPurgaTwinMinDelayMs),
+                   static_cast<double>(kPurgaTwinClearanceMeters),
                    origDef[0] ? origDef : "(none)",
-                   origInst[0] ? origInst : "(unnamed)",
-                   twinInst[0] ? twinInst : "(unnamed)",
-                   isEmpowered ? 1 : 0);
+                   origInst[0] ? origInst : "(unnamed)");
         LogLine(line);
+        EnqueuePendingPurgaTwinSpawnOnGameThread(moduleBase, std::move(pending));
     } else {
+        DestroyPendingTwinSpawnOnGameThread(moduleBase, *pending);
         wchar_t line[320]{};
         swprintf_s(line,
-                   L"[purga] twin spawn returned null (direct) for def='%S' orig='%S'",
+                   L"[purga] delayed twin enqueue failed (direct) for def='%S' orig='%S'",
                    origDef[0] ? origDef : "(none)",
                    origInst[0] ? origInst : "(unnamed)");
         LogLine(line);
@@ -5585,6 +9765,464 @@ void __fastcall SlotDetour_BossBarDeactivate(void* widget) {
     reinterpret_cast<BossBarDeactFn>(g_trampolineBossBarDeact)(widget);
 }
 
+bool SafeCopyAsciiCStringSeh(const char* src, char* dst, std::size_t dstCap) noexcept {
+    if (src == nullptr || dst == nullptr || dstCap < 2U) {
+        return false;
+    }
+    dst[0] = '\0';
+    __try {
+        std::size_t i = 0;
+        while (i + 1U < dstCap && src[i] != '\0') {
+            const auto ch = static_cast<unsigned char>(src[i]);
+            if (ch < 0x20U || ch > 0x7EU) {
+                dst[0] = '\0';
+                return false;
+            }
+            dst[i] = src[i];
+            ++i;
+        }
+        dst[i] = '\0';
+        return i > 0U;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        dst[0] = '\0';
+        return false;
+    }
+}
+
+void* __fastcall SlotDetour_AeKillAllInEncounter(void* aiEntity,
+                                                 void* retOut,
+                                                 void* animEvent,
+                                                 float f0,
+                                                 float f1,
+                                                 float f2,
+                                                 std::int32_t flags) {
+    auto original = reinterpret_cast<AeKillAllEncFn>(g_trampolineAeKillAllEnc);
+    if (g_storyModeActive.load(std::memory_order_relaxed) &&
+        g_purgaModeActive.load(std::memory_order_relaxed) &&
+        aiEntity != nullptr) {
+        FlushPendingTwinForEntityOnGameThread(aiEntity, L"ae_kill_all");
+        void* sibling = nullptr;
+        const PurgaTwinDecision dec = g_purgaTwins.OnKillAllInEncounter(
+            aiEntity, f0, f1, f2, flags, GetTickCount64(), IsTwinAliveLive, &sibling);
+        if (dec == PurgaTwinDecision::Suppress) {
+            wchar_t line[256]{};
+            swprintf_s(line,
+                       L"[purga-twin] suppressed ae_killAllAIInCurrentEncounter on 1st twin 0x%p (surviving twin 0x%p)",
+                       aiEntity, sibling);
+            LogLine(line);
+            return retOut;
+        }
+        if (sibling != nullptr) {
+            wchar_t line[256]{};
+            swprintf_s(line,
+                       L"[purga-twin] allowing ae_killAllAIInCurrentEncounter on last twin 0x%p (sibling 0x%p dead)",
+                       aiEntity, sibling);
+            LogLine(line);
+        }
+    }
+    return original(aiEntity, retOut, animEvent, f0, f1, f2, flags);
+}
+
+void* __fastcall SlotDetour_AeEncUserFlag(void* aiEntity,
+                                          void* retOut,
+                                          void* animEvent,
+                                          const char* flagName) {
+    auto original = reinterpret_cast<AeEncUserFlagFn>(g_trampolineAeEncUserFlag);
+    if (g_storyModeActive.load(std::memory_order_relaxed) &&
+        g_purgaModeActive.load(std::memory_order_relaxed) &&
+        aiEntity != nullptr && flagName != nullptr) {
+        FlushPendingTwinForEntityOnGameThread(aiEntity, L"ae_user_flag");
+        char flagBuf[128]{};
+        if (SafeCopyAsciiCStringSeh(flagName, flagBuf, sizeof(flagBuf))) {
+            void* sibling = nullptr;
+            const PurgaTwinDecision dec = g_purgaTwins.OnRaiseUserFlag(
+                aiEntity, flagBuf, GetTickCount64(), IsTwinAliveLive, &sibling);
+            if (dec == PurgaTwinDecision::Suppress) {
+                wchar_t line[256]{};
+                swprintf_s(line,
+                           L"[purga-twin] deferred ae_encounter_RaiseUserFlag '%S' on 1st twin 0x%p (surviving twin 0x%p)",
+                           flagBuf, aiEntity, sibling);
+                LogLine(line);
+                return retOut;
+            }
+        }
+    }
+    return original(aiEntity, retOut, animEvent, flagName);
+}
+
+void __fastcall SlotDetour_PerkAdd(void* perkComp,
+                                   void* perkDecl,
+                                   std::uint8_t arg3,
+                                   std::uint8_t arg4,
+                                   std::uint8_t arg5,
+                                   std::uint8_t arg6) {
+    auto original = reinterpret_cast<PerkAddFn>(g_trampolinePerkAdd);
+    if (g_storyModeActive.load(std::memory_order_relaxed) &&
+        g_purgaModeActive.load(std::memory_order_relaxed) &&
+        perkComp != nullptr && perkDecl != nullptr) {
+        const std::wstring declNameW = TryReadDeclName(perkDecl);
+        if (IsDemonicEssencePerkName(declNameW)) {
+            std::string declNameA;
+            declNameA.reserve(declNameW.size());
+            for (const wchar_t wc : declNameW) {
+                if (wc >= 0x20 && wc <= 0x7E) {
+                    declNameA.push_back(static_cast<char>(wc));
+                }
+            }
+            void* waitingSibling = nullptr;
+            const PurgaTwinDecision dec = g_purgaTwins.OnAddEssencePerk(
+                perkComp, perkDecl, arg3, arg4, arg5, arg6,
+                declNameA, GetTickCount64(), IsTwinAliveLive, &waitingSibling);
+            if (dec == PurgaTwinDecision::Suppress) {
+                wchar_t line[288]{};
+                swprintf_s(line,
+                           L"[purga-twin] deferred/deduped Demonic Essence '%s' (waiting sibling=0x%p)",
+                           declNameW.c_str(), waitingSibling);
+                LogLine(line);
+                return;
+            }
+            wchar_t line[288]{};
+            swprintf_s(line,
+                       L"[purga-twin] granting Demonic Essence '%s' (single reward)",
+                       declNameW.c_str());
+            LogLine(line);
+        }
+    }
+    original(perkComp, perkDecl, arg3, arg4, arg5, arg6);
+}
+
+void __fastcall SlotDetour_HandleAnimLogicEvent(void* logicSystem,
+                                                void* entity,
+                                                void* logicEventProps) {
+    auto original = reinterpret_cast<AnimLogicEventFn>(g_trampolineAnimLogicEvent);
+    if (g_storyModeActive.load(std::memory_order_relaxed) &&
+        g_purgaModeActive.load(std::memory_order_relaxed) &&
+        entity != nullptr && logicEventProps != nullptr) {
+        void* declPtr = nullptr;
+        std::uint32_t eventId = 0U;
+        if (SafeRead(logicEventProps, &declPtr, sizeof(declPtr)) &&
+            SafeRead(static_cast<const char*>(logicEventProps) + 0x08, &eventId, sizeof(eventId)) &&
+            eventId == kLeaderGiveEssenceEventId) {
+            char declNameA[256]{};
+            if (declPtr != nullptr) {
+                const char* rawName = nullptr;
+                if (SafeRead(static_cast<const char*>(declPtr) + 0x08, &rawName, sizeof(rawName)) &&
+                    rawName != nullptr) {
+                    SafeCopyAsciiCStringSeh(rawName, declNameA, sizeof(declNameA));
+                }
+            }
+            if (IsLeaderGiveEssenceEvent(eventId, declNameA)) {
+                FlushPendingTwinForEntityOnGameThread(entity, L"giveEssence");
+                void* sibling = nullptr;
+                const PurgaTwinDecision dec = g_purgaTwins.OnLeaderGiveEssence(
+                    logicSystem, entity, declPtr, eventId, GetTickCount64(),
+                    IsTwinAliveLive, &sibling);
+                if (dec == PurgaTwinDecision::Suppress) {
+                    wchar_t line[320]{};
+                    swprintf_s(line,
+                               L"[purga-twin] suppressed giveEssence (0x%08X, decl='%S') on 1st twin 0x%p (surviving twin 0x%p)",
+                               eventId, declNameA[0] ? declNameA : "ai/leader_events",
+                               entity, sibling);
+                    LogLine(line);
+                    return;
+                }
+                if (sibling != nullptr) {
+                    wchar_t line[320]{};
+                    swprintf_s(line,
+                               L"[purga-twin] allowing giveEssence (0x%08X, decl='%S') on last twin 0x%p (sibling 0x%p dead)",
+                               eventId, declNameA[0] ? declNameA : "ai/leader_events",
+                               entity, sibling);
+                    LogLine(line);
+                }
+            }
+        }
+    }
+    original(logicSystem, entity, logicEventProps);
+}
+
+void __fastcall SlotDetour_BreakMoraleShield(void* encMgr) {
+    reinterpret_cast<BreakMoraleShieldFn>(g_trampolineBreakMoraleShield)(encMgr);
+    if (encMgr == nullptr ||
+        !g_storyModeActive.load(std::memory_order_relaxed) ||
+        !g_purgaModeActive.load(std::memory_order_relaxed)) {
+        return;
+    }
+    const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    void* primaryChamp = nullptr;
+    SafeRead(static_cast<const char*>(encMgr) + kEncMoraleChampionRawPtrOffset,
+             &primaryChamp, sizeof(primaryChamp));
+    const std::vector<void*> twins = g_purgaTwins.GetTwinsForEncounter(encMgr, IsTwinAliveLive);
+    for (void* twin : twins) {
+        if (twin == nullptr || twin == primaryChamp) {
+            continue;
+        }
+        const bool ok = CallSetChampionShieldSeh(moduleBase, encMgr, false, twin);
+        wchar_t line[256]{};
+        swprintf_s(line,
+                   L"[purga-morale] synced BreakMoraleShield (leader_armor OFF) to twin=0x%p (enc=0x%p, ok=%d)",
+                   twin, encMgr, ok ? 1 : 0);
+        LogLine(line);
+    }
+}
+
+void __fastcall SlotDetour_Notice_AIKill(void* encMgr,
+                                       void* a2,
+                                       std::uint64_t a3,
+                                       std::uint64_t a4,
+                                       std::int32_t entityIndex,
+                                       std::uint64_t a6,
+                                       std::uint64_t a7,
+                                       std::uint64_t a8) {
+    const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+    const bool purgaActive =
+        g_storyModeActive.load(std::memory_order_relaxed) &&
+        g_purgaModeActive.load(std::memory_order_relaxed);
+    void* killedAi = nullptr;
+    float oldMorale = 0.0F;
+    if (purgaActive && encMgr != nullptr) {
+        killedAi = ResolveAiFromEntityIndexSeh(moduleBase, entityIndex);
+        SafeRead(static_cast<const char*>(encMgr) + kEncCurrentMoraleOffset,
+                 &oldMorale, sizeof(oldMorale));
+        if (killedAi != nullptr) {
+            FlushPendingTwinForEntityOnGameThread(killedAi, L"notice_ai_kill");
+            if (!tl_inPurgaTwinSpawn && !tl_inPurgaExtraWaveSpawn) {
+                TryTriggerPurgaExtraWaveOnKillOnGameThread(moduleBase, encMgr, killedAi);
+            }
+        }
+    }
+
+    reinterpret_cast<NoticeAiKillFn>(g_trampolineNoticeAiKill)(
+        encMgr, a2, a3, a4, entityIndex, a6, a7, a8);
+
+    if (!purgaActive || encMgr == nullptr) {
+        return;
+    }
+
+    std::uint8_t captainDeadAfter = 0U;
+    SafeRead(static_cast<const char*>(encMgr) + kEncMoraleCaptainDeadOffset,
+             &captainDeadAfter, sizeof(captainDeadAfter));
+
+    const PurgaMoraleKillResult mres =
+        g_purgaTwins.OnEncounterAIKill(encMgr, killedAi, IsTwinAliveLive, captainDeadAfter != 0U);
+    if (mres.action == PurgaMoraleKillAction::SuppressCaptainDeathAndPromote &&
+        mres.survivingTwin != nullptr) {
+        WriteUInt8Seh(static_cast<char*>(encMgr) + kEncMoraleCaptainDeadOffset, 0U);
+        float curMorale = 0.0F;
+        if (SafeRead(static_cast<const char*>(encMgr) + kEncCurrentMoraleOffset,
+                     &curMorale, sizeof(curMorale)) &&
+            curMorale <= 0.0F && oldMorale > 0.0F) {
+            const float keepMorale = (oldMorale * 0.5F > 1.0F) ? (oldMorale * 0.5F) : 1.0F;
+            WriteFloatSeh(static_cast<char*>(encMgr) + kEncCurrentMoraleOffset, keepMorale);
+        }
+        CallManagedPtrAssignSeh(moduleBase,
+                                static_cast<char*>(encMgr) + kEncMoraleChampionPtrOffset,
+                                mres.survivingTwin);
+        std::uint8_t shieldBroken = 0U;
+        if (SafeRead(static_cast<const char*>(encMgr) + kEncMoraleShieldBrokenOffset,
+                     &shieldBroken, sizeof(shieldBroken)) &&
+            shieldBroken != 0U) {
+            CallSetChampionShieldSeh(moduleBase, encMgr, false, mres.survivingTwin);
+        }
+        wchar_t line[288]{};
+        swprintf_s(line,
+                   L"[purga-morale] kept encounter 0x%p alive on 1st twin 0x%p death -> promoted surviving twin 0x%p",
+                   encMgr, killedAi, mres.survivingTwin);
+        LogLine(line);
+    } else if (mres.action == PurgaMoraleKillAction::AllowFinalCaptainDeath) {
+        WriteUInt8Seh(static_cast<char*>(encMgr) + kEncMoraleCaptainDeadOffset, 1U);
+        wchar_t line[256]{};
+        swprintf_s(line,
+                   L"[purga-morale] last Morale Champion twin 0x%p dead (enc=0x%p) -> allowing clean encounter completion",
+                   killedAi, encMgr);
+        LogLine(line);
+    }
+}
+
+bool SafeCStrContainsGiveEssenceSeh(const char* s) noexcept {
+    if (s == nullptr) {
+        return false;
+    }
+    __try {
+        return std::strstr(s, "giveEssence") != nullptr;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void FlushPendingTwinForHandleOnGameThread(std::uint32_t entityHandle, const wchar_t* reason) {
+    constexpr std::uint32_t kSpawnIdMask = 0x0FFFFFFFU;
+    const std::uint32_t norm = entityHandle & kSpawnIdMask;
+    if (norm == 0U || norm == kInvalidSpawnId ||
+        g_pendingTwinCount.load(std::memory_order_relaxed) == 0U) {
+        return;
+    }
+    void* matchedOrigAi = nullptr;
+    {
+        std::lock_guard lock(g_pendingTwinMutex);
+        for (const auto& p : g_pendingTwinSpawns) {
+            if (p != nullptr && p->origAi.ptr != nullptr &&
+                (p->origAi.spawnId & kSpawnIdMask) == norm) {
+                matchedOrigAi = p->origAi.ptr;
+                break;
+            }
+        }
+    }
+    if (matchedOrigAi != nullptr) {
+        FlushPendingTwinForEntityOnGameThread(matchedOrigAi, reason);
+    }
+}
+
+void __fastcall SlotDetour_LogicDispatch(void* logicSystem, void* msg) {
+    auto original = reinterpret_cast<LogicDispatchFn>(g_trampolineLogicDispatch);
+    if (msg != nullptr &&
+        g_storyModeActive.load(std::memory_order_relaxed) &&
+        g_purgaModeActive.load(std::memory_order_relaxed)) {
+        const char* evName = nullptr;
+        if (SafeRead(static_cast<const char*>(msg) + 0x28U, &evName, sizeof(evName)) &&
+            SafeCStrContainsGiveEssenceSeh(evName)) {
+            std::uint32_t senderHandle = 0U;
+            SafeRead(static_cast<const char*>(msg) + 0x30U, &senderHandle, sizeof(senderHandle));
+            FlushPendingTwinForHandleOnGameThread(senderHandle, L"logic_giveEssence");
+            void* sibling = nullptr;
+            const PurgaTwinDecision dec = g_purgaTwins.OnLeaderGiveEssenceByHandle(
+                senderHandle, GetTickCount64(), IsTwinAliveLive, &sibling);
+            char evBuf[128]{};
+            SafeCopyAsciiCStringSeh(evName, evBuf, sizeof(evBuf));
+            if (dec == PurgaTwinDecision::Suppress) {
+                const auto moduleBase = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+                CallAtomicStrSetSeh(moduleBase, static_cast<char*>(msg) + 0x28U, "");
+                wchar_t line[320]{};
+                swprintf_s(line,
+                           L"[purga-twin] suppressed LogicDispatch '%S' (sender=0x%08X, surviving twin=0x%p)",
+                           evBuf[0] ? evBuf : "giveEssence", senderHandle, sibling);
+                LogLine(line);
+            } else if (sibling != nullptr) {
+                wchar_t line[320]{};
+                swprintf_s(line,
+                           L"[purga-twin] allowing LogicDispatch '%S' (sender=0x%08X, last twin -> single reward)",
+                           evBuf[0] ? evBuf : "giveEssence", senderHandle);
+                LogLine(line);
+            }
+        }
+    }
+    original(logicSystem, msg);
+}
+
+std::uint32_t __fastcall SlotDetour_AkSetState(std::uint32_t stateGroup,
+                                               std::uint32_t state) {
+    auto original = reinterpret_cast<AkSetStateFn>(g_trampolineAkSetState);
+    if (stateGroup == wwise_music::kGroupPlayerDeath) {
+        if (state == wwise_music::kStatePlayerDeathDead) {
+            g_music.SetPlayerDead(true);
+            ResetHellwalkerChargeOnDeathOrReload(L"player_death/death");
+            OnDeathOrReloadDynamicMusic(L"player_death/death", false);
+        } else if (state == wwise_music::kStatePlayerDeathAlive) {
+            g_music.SetPlayerDead(false);
+        }
+        return original(stateGroup, state);
+    }
+    if (stateGroup == wwise_music::kGroupLevelTransition) {
+        if (state == wwise_music::kStateLevelLoading) {
+            ResetHellwalkerChargeOnDeathOrReload(L"level_transition/loading");
+            OnDeathOrReloadDynamicMusic(L"level_transition/loading", true);
+            g_worldGeneration.fetch_add(1ULL, std::memory_order_relaxed);
+            g_purgaTwins.Clear();
+        } else if (state == wwise_music::kStateLevelLoaded) {
+            g_music.SetPlayerDead(false);
+        }
+        return original(stateGroup, state);
+    }
+    if (stateGroup != wwise_music::kGroupMusicTitanStates) {
+        return original(stateGroup, state);
+    }
+
+    const std::uint64_t nowMs = static_cast<std::uint64_t>(GetTickCount64());
+    const bool encActive = g_activeEncounterRunning.load(std::memory_order_relaxed);
+    const MusicAction action = g_music.OnGameSetState(state, nowMs, encActive);
+
+    const bool previewBusy =
+        g_rocolaPreviewCustomActive.load(std::memory_order_relaxed) ||
+        g_rocolaPreviewOfficialActive.load(std::memory_order_relaxed);
+    if (previewBusy && action.transition != MusicTransition::YieldToProtected) {
+        return 1U;
+    }
+
+    if (action.transition == MusicTransition::SuppressedPreCombatFlicker) {
+        static std::atomic<unsigned> s_flickerLogs{0};
+        if (s_flickerLogs.fetch_add(1U, std::memory_order_relaxed) < 32U) {
+            wchar_t line[224]{};
+            swprintf_s(line,
+                       L"[music] anti-flicker: held %s across transient pre_combat (encActive=%d)",
+                       wwise_music::StateName(action.targetState), encActive ? 1 : 0);
+            LogLine(line);
+        }
+        return 1U;
+    }
+    if (action.transition == MusicTransition::SuppressedRedundantCombatState ||
+        action.transition == MusicTransition::SuppressedGameState) {
+        return 1U;
+    }
+    if (action.transition == MusicTransition::YieldToProtected) {
+        if (action.stopCustomAudio) {
+            PublishCustomAudioStopIpc(350U);
+        }
+        std::uint32_t akSw = 1U;
+        if (action.emitSwitch && action.targetSwitch != 0U) {
+            TuneWwiseMasterRule0(MasterRulePreset::YieldFast);
+            akSw = TryInvokeAkSetSwitch(g_trampolineAkSetSwitch,
+                                        wwise_music::kGroupMusicTitanSwitch,
+                                        action.targetSwitch,
+                                        ResolveMusicGameObjectId());
+        }
+        wchar_t line[256]{};
+        swprintf_s(line,
+                   L"[music] yield boost -> protected state %s (0x%08X) [stopCustom=%u akSw=%u]",
+                   wwise_music::StateName(state), state,
+                   action.stopCustomAudio ? 1U : 0U, akSw);
+        LogLine(line);
+    } else if (state != action.previousState) {
+        wchar_t line[256]{};
+        swprintf_s(line,
+                   L"[music] game state -> %s (0x%08X) [track=%s]",
+                   wwise_music::StateName(state), state,
+                   wwise_music::SwitchName(action.activeTrack));
+        LogLine(line);
+    }
+    return original(stateGroup, state);
+}
+
+std::uint32_t __fastcall SlotDetour_AkSetSwitch(std::uint32_t switchGroup,
+                                                std::uint32_t switchState,
+                                                std::uint64_t gameObjectId) {
+    auto original = reinterpret_cast<AkSetSwitchFn>(g_trampolineAkSetSwitch);
+    if (switchGroup != wwise_music::kGroupMusicTitanSwitch) {
+        return original(switchGroup, switchState, gameObjectId);
+    }
+    if (gameObjectId != 0ULL) {
+        g_musicGameObjectId.store(gameObjectId, std::memory_order_relaxed);
+    }
+    const MusicAction action = g_music.OnGameSetSwitch(switchState);
+    if (action.stopCustomAudio) {
+        PublishCustomAudioStopIpc(400U);
+    }
+    if (g_rocolaPreviewOfficialActive.load(std::memory_order_relaxed)) {
+        return 1U;
+    }
+    if (action.transition == MusicTransition::SuppressedGameSwitch) {
+        return 1U;
+    }
+    if (action.transition == MusicTransition::TrackChanged) {
+        TuneWwiseMasterRule0(MasterRulePreset::Vanilla);
+        wchar_t line[256]{};
+        swprintf_s(line,
+                   L"[music] track switch -> %s (0x%08X) obj=0x%llX",
+                   wwise_music::SwitchName(switchState), switchState,
+                   static_cast<unsigned long long>(gameObjectId));
+        LogLine(line);
+    }
+    return original(switchGroup, switchState, gameObjectId);
+}
+
 bool WriteSlot(std::uintptr_t address, std::uintptr_t value) noexcept {
     DWORD oldProtect = 0;
     if (VirtualProtect(reinterpret_cast<void*>(address), 8, PAGE_READWRITE, &oldProtect) == FALSE) {
@@ -5602,7 +10240,7 @@ bool WriteSlot(std::uintptr_t address, std::uintptr_t value) noexcept {
 // init worked, then nothing): something clears the slots after startup. The
 // publisher thread re-asserts them every tick so the chain survives, and
 // logs once the first time a slot is found different from what we wrote.
-constexpr std::size_t kReassertSlotCount = 22;
+constexpr std::size_t kReassertSlotCount = 46;
 std::uintptr_t g_slotAddrs[kReassertSlotCount] = {};
 std::uintptr_t g_slotValues[kReassertSlotCount] = {};
 std::atomic<bool> g_slotReassertLogged{false};
@@ -5672,6 +10310,31 @@ DWORD WINAPI RuntimePublisherThread(LPVOID) noexcept {
         LogLine(L"[hud-pub] map view failed; overlay stays dark.");
     }
 
+    {
+        std::lock_guard lock(g_musicIpcMutex);
+        g_musicIpcMapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
+                                               0, sizeof(MusicIpcState), kMusicIpcName);
+        if (g_musicIpcMapping != nullptr) {
+            auto* mv = static_cast<MusicIpcState*>(
+                MapViewOfFile(g_musicIpcMapping, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(MusicIpcState)));
+            if (mv != nullptr) {
+                if (mv->magic != kMusicIpcMagic || mv->version != kMusicIpcVersion) {
+                    std::memset(mv, 0, sizeof(MusicIpcState));
+                    mv->magic = kMusicIpcMagic;
+                    mv->version = kMusicIpcVersion;
+                }
+                g_musicIpc = mv;
+            }
+        }
+    }
+
+    std::uint64_t lastConfigReloadSeq = 0ULL;
+    std::uint64_t lastPreviewOfficialSeq = 0ULL;
+    bool wasPreviewCustom = false;
+    bool wasPreviewOfficial = false;
+    std::uint32_t prePreviewSwitch = 0U;
+    std::uint32_t prePreviewState = 0U;
+
     bool burnAnnounced = false;
     for (;;) {
         Sleep(150);
@@ -5680,6 +10343,116 @@ DWORD WINAPI RuntimePublisherThread(LPVOID) noexcept {
         const bool storyActive = RefreshGameModeState();
         RefreshDlc1OwnershipState(g_lastLoggedGameType.load(std::memory_order_relaxed));
         RefreshPurgaModeState(storyActive);
+
+        // Sync Music IPC + Rocola live preview + config hot-reload
+        {
+            std::uint64_t reloadSeqNow = 0ULL;
+            bool loaderFresh = false;
+            bool reqPrevCustom = false;
+            bool reqPrevOfficial = false;
+            std::uint64_t prevOffSeqNow = 0ULL;
+            std::uint32_t prevOffSw = 0U;
+            std::uint32_t prevOffSt = 0U;
+            const std::uint64_t nowMs = GetTickCount64();
+            {
+                std::lock_guard lock(g_musicIpcMutex);
+                if (g_musicIpc != nullptr) {
+                    g_musicIpc->dllHeartbeatMs = nowMs;
+                    g_musicIpc->rocolaOpenReqSeq = g_rocolaOpenReqSeq.load(std::memory_order_relaxed);
+                    g_musicIpc->dlc1Owned = g_dlc1Available.load(std::memory_order_relaxed) ? 1U : 0U;
+                    g_musicIpc->inStoryGameplay = storyActive ? 1U : 0U;
+                    loaderFresh = (g_musicIpc->loaderHeartbeatMs > 0ULL &&
+                                   nowMs >= g_musicIpc->loaderHeartbeatMs &&
+                                   (nowMs - g_musicIpc->loaderHeartbeatMs) < 3000ULL);
+                    if (loaderFresh) {
+                        reloadSeqNow = g_musicIpc->configReloadSeq;
+                        reqPrevCustom = (g_musicIpc->previewCustomActive != 0U);
+                        reqPrevOfficial = (g_musicIpc->previewOfficialActive != 0U);
+                        prevOffSeqNow = g_musicIpc->previewOfficialSeq;
+                        prevOffSw = g_musicIpc->previewOfficialSwitchId;
+                        prevOffSt = g_musicIpc->previewOfficialStateId;
+                    }
+                }
+            }
+
+            if (reloadSeqNow != 0ULL && reloadSeqNow != lastConfigReloadSeq) {
+                lastConfigReloadSeq = reloadSeqNow;
+                SharedRocolaConfig().Load();
+                SharedRocolaConfig().ScanMusicFolder(g_musicFolderPath);
+                LogLine(L"[rocola] hot-reloaded music_rocola.json");
+            }
+
+            const std::uint64_t musObj = ResolveMusicGameObjectId();
+            if (reqPrevCustom && !wasPreviewCustom) {
+                wasPreviewCustom = true;
+                g_rocolaPreviewCustomActive.store(true, std::memory_order_relaxed);
+                prePreviewSwitch = g_music.CurrentSwitch();
+                prePreviewState = g_music.GameDesiredState();
+                if (prePreviewState == 0U) {
+                    prePreviewState = ProbeLiveWwiseMusicState();
+                }
+                ForceStopDynamicMusic();
+                TryInvokeAkSetState(g_trampolineAkSetState,
+                                    wwise_music::kGroupMusicTitanStates,
+                                    wwise_music::kStateSilent);
+            } else if (!reqPrevCustom && wasPreviewCustom) {
+                wasPreviewCustom = false;
+                g_rocolaPreviewCustomActive.store(false, std::memory_order_relaxed);
+                if (!reqPrevOfficial) {
+                    const std::uint32_t restSt =
+                        (prePreviewState != 0U) ? prePreviewState : g_music.GameDesiredState();
+                    if (restSt != 0U) {
+                        TryInvokeAkSetState(g_trampolineAkSetState,
+                                            wwise_music::kGroupMusicTitanStates,
+                                            restSt);
+                    }
+                }
+            }
+
+            if (reqPrevOfficial && (!wasPreviewOfficial || prevOffSeqNow != lastPreviewOfficialSeq)) {
+                if (!wasPreviewOfficial && !wasPreviewCustom) {
+                    prePreviewSwitch = g_music.CurrentSwitch();
+                    prePreviewState = g_music.GameDesiredState();
+                    if (prePreviewState == 0U) {
+                        prePreviewState = ProbeLiveWwiseMusicState();
+                    }
+                }
+                wasPreviewOfficial = true;
+                lastPreviewOfficialSeq = prevOffSeqNow;
+                g_rocolaPreviewOfficialActive.store(true, std::memory_order_relaxed);
+                ForceStopDynamicMusic();
+                TuneWwiseMasterRule0(MasterRulePreset::BoostOnImmediate);
+                if (prevOffSt != 0U) {
+                    TryInvokeAkSetState(g_trampolineAkSetState,
+                                        wwise_music::kGroupMusicTitanStates,
+                                        prevOffSt);
+                }
+                if (prevOffSw != 0U && musObj != 0ULL) {
+                    TryInvokeAkSetSwitch(g_trampolineAkSetSwitch,
+                                         wwise_music::kGroupMusicTitanSwitch,
+                                         prevOffSw, musObj);
+                }
+            } else if (!reqPrevOfficial && wasPreviewOfficial) {
+                wasPreviewOfficial = false;
+                g_rocolaPreviewOfficialActive.store(false, std::memory_order_relaxed);
+                TuneWwiseMasterRule0(MasterRulePreset::BoostOffSmooth);
+                const std::uint32_t restSw =
+                    (prePreviewSwitch != 0U) ? prePreviewSwitch : g_music.CurrentSwitch();
+                const std::uint32_t restSt =
+                    (prePreviewState != 0U) ? prePreviewState : g_music.GameDesiredState();
+                if (restSw != 0U && musObj != 0ULL) {
+                    TryInvokeAkSetSwitch(g_trampolineAkSetSwitch,
+                                         wwise_music::kGroupMusicTitanSwitch,
+                                         restSw, musObj);
+                }
+                if (restSt != 0U) {
+                    TryInvokeAkSetState(g_trampolineAkSetState,
+                                        wwise_music::kGroupMusicTitanStates,
+                                        restSt);
+                }
+            }
+        }
+
         if (storyActive) {
             g_burn.Tick();
             const int ticksNow = static_cast<int>(g_burn.ActiveCount());
@@ -5695,9 +10468,6 @@ DWORD WINAPI RuntimePublisherThread(LPVOID) noexcept {
             burnAnnounced = false;
         }
 
-        if (shared == nullptr) {
-            continue;
-        }
         BridgeValues v{};
         double points = 0.0;
         bool latched = false;
@@ -5718,6 +10488,14 @@ DWORD WINAPI RuntimePublisherThread(LPVOID) noexcept {
             modActive && storyActive && latched && points >= static_cast<double>(v.targetScore);
         SyncSpearReticleColor(storyActive && spearActive && isSupercharged);
         SyncShieldSawReticleColor(storyActive && v.enabled && isSupercharged);
+        if (storyActive) {
+            SyncDynamicMusic(modActive && isSupercharged);
+        } else {
+            ForceStopDynamicMusic();
+        }
+        if (shared == nullptr) {
+            continue;
+        }
         const double target = static_cast<double>(v.targetScore > 0 ? v.targetScore : 1);
         shared->enabled = (modActive && storyActive) ? 1U : 0U;
         shared->supercharged = isSupercharged ? 1U : 0U;
@@ -5772,10 +10550,33 @@ bool InstallGameplayBridge() {
         LogLine(L"[gameplay] game module base unavailable.");
         return false;
     }
+    g_cachedModuleBase = moduleBase;
     g_gameplayInstalledMs = GetTickCount64();
     InitializeDiskDlcDetection();
     g_purgaSlots.SetPath(DefaultPurgaSlotsPath());
     g_purgaSlots.Load();
+    g_purgaRewards.SetPath(DefaultPurgaRewardsPath());
+    g_purgaRewards.Load();
+    g_lastRewardsReloadMs.store(GetTickCount64(), std::memory_order_relaxed);
+    {
+        std::filesystem::path dllDir;
+        HMODULE selfMod = nullptr;
+        if (GetModuleHandleExW(
+                GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                    GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                reinterpret_cast<LPCWSTR>(&InstallGameplayBridge), &selfMod) != FALSE &&
+            selfMod != nullptr) {
+            wchar_t dllPath[MAX_PATH]{};
+            const DWORD len = GetModuleFileNameW(selfMod, dllPath, MAX_PATH);
+            if (len > 0 && len < MAX_PATH) {
+                dllDir = std::filesystem::path(dllPath).parent_path();
+            }
+        }
+        g_musicFolderPath = ResolveMusicFolderPath(dllDir);
+        SharedRocolaConfig().SetPath(DefaultRocolaConfigPath());
+        SharedRocolaConfig().Load();
+        SharedRocolaConfig().ScanMusicFolder(g_musicFolderPath);
+    }
     const bool initStoryActive = RefreshGameModeState();
     RefreshDlc1OwnershipState(g_lastLoggedGameType.load(std::memory_order_relaxed));
     RefreshPurgaModeState(initStoryActive);
@@ -6000,6 +10801,265 @@ bool InstallGameplayBridge() {
     }
     g_trampolineBossBarDeact = moduleBase + kTrampBossBarDeactRva;
 
+    const std::uintptr_t slotAeKillAllEnc = moduleBase + kSlotAeKillAllEncRva;
+    std::uintptr_t curAeKillAllEnc = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotAeKillAllEnc), &curAeKillAllEnc, sizeof(curAeKillAllEnc)) ||
+        (curAeKillAllEnc != 0 &&
+         curAeKillAllEnc != reinterpret_cast<std::uintptr_t>(&SlotDetour_AeKillAllInEncounter))) {
+        LogLine(L"[gameplay] ae_kill_all_enc slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineAeKillAllEnc = moduleBase + kTrampAeKillAllEncRva;
+
+    const std::uintptr_t slotAeEncUserFlag = moduleBase + kSlotAeEncUserFlagRva;
+    std::uintptr_t curAeEncUserFlag = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotAeEncUserFlag), &curAeEncUserFlag, sizeof(curAeEncUserFlag)) ||
+        (curAeEncUserFlag != 0 &&
+         curAeEncUserFlag != reinterpret_cast<std::uintptr_t>(&SlotDetour_AeEncUserFlag))) {
+        LogLine(L"[gameplay] ae_enc_user_flag slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineAeEncUserFlag = moduleBase + kTrampAeEncUserFlagRva;
+
+    const std::uintptr_t slotPerkAdd = moduleBase + kSlotPerkAddRva;
+    std::uintptr_t curPerkAdd = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotPerkAdd), &curPerkAdd, sizeof(curPerkAdd)) ||
+        (curPerkAdd != 0 &&
+         curPerkAdd != reinterpret_cast<std::uintptr_t>(&SlotDetour_PerkAdd))) {
+        LogLine(L"[gameplay] perk_add slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolinePerkAdd = moduleBase + kTrampPerkAddRva;
+
+    const std::uintptr_t slotAnimLogicEvent = moduleBase + kSlotAnimLogicEventRva;
+    std::uintptr_t curAnimLogicEvent = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotAnimLogicEvent), &curAnimLogicEvent, sizeof(curAnimLogicEvent)) ||
+        (curAnimLogicEvent != 0 &&
+         curAnimLogicEvent != reinterpret_cast<std::uintptr_t>(&SlotDetour_HandleAnimLogicEvent))) {
+        LogLine(L"[gameplay] anim_logic_event slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineAnimLogicEvent = moduleBase + kTrampAnimLogicEventRva;
+
+    const std::uintptr_t slotGlobalEncUpdate = moduleBase + kSlotGlobalEncUpdateRva;
+    std::uintptr_t curGlobalEncUpdate = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotGlobalEncUpdate), &curGlobalEncUpdate, sizeof(curGlobalEncUpdate)) ||
+        (curGlobalEncUpdate != 0 &&
+         curGlobalEncUpdate != reinterpret_cast<std::uintptr_t>(&SlotDetour_GlobalEncUpdate))) {
+        LogLine(L"[gameplay] global_enc_update slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineGlobalEncUpdate = moduleBase + kTrampGlobalEncUpdateRva;
+
+    const std::uintptr_t slotBreakMoraleShield = moduleBase + kSlotBreakMoraleShieldRva;
+    std::uintptr_t curBreakMoraleShield = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotBreakMoraleShield), &curBreakMoraleShield,
+                  sizeof(curBreakMoraleShield)) ||
+        (curBreakMoraleShield != 0 &&
+         curBreakMoraleShield != reinterpret_cast<std::uintptr_t>(&SlotDetour_BreakMoraleShield))) {
+        LogLine(L"[gameplay] break_morale_shield slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineBreakMoraleShield = moduleBase + kTrampBreakMoraleShieldRva;
+
+    const std::uintptr_t slotNoticeAiKill = moduleBase + kSlotNoticeAiKillRva;
+    std::uintptr_t curNoticeAiKill = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotNoticeAiKill), &curNoticeAiKill,
+                  sizeof(curNoticeAiKill)) ||
+        (curNoticeAiKill != 0 &&
+         curNoticeAiKill != reinterpret_cast<std::uintptr_t>(&SlotDetour_Notice_AIKill))) {
+        LogLine(L"[gameplay] notice_ai_kill slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineNoticeAiKill = moduleBase + kTrampNoticeAiKillRva;
+
+    const std::uintptr_t slotLogicDispatch = moduleBase + kSlotLogicDispatchRva;
+    std::uintptr_t curLogicDispatch = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotLogicDispatch), &curLogicDispatch,
+                  sizeof(curLogicDispatch)) ||
+        (curLogicDispatch != 0 &&
+         curLogicDispatch != reinterpret_cast<std::uintptr_t>(&SlotDetour_LogicDispatch))) {
+        LogLine(L"[gameplay] logic_dispatch slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineLogicDispatch = moduleBase + kTrampLogicDispatchRva;
+
+    const std::uintptr_t slotAkSetState = moduleBase + kSlotAkSetStateRva;
+    std::uintptr_t curAkSetState = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotAkSetState), &curAkSetState,
+                  sizeof(curAkSetState)) ||
+        (curAkSetState != 0 &&
+         curAkSetState != reinterpret_cast<std::uintptr_t>(&SlotDetour_AkSetState))) {
+        LogLine(L"[gameplay] ak_set_state slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineAkSetState = moduleBase + kTrampAkSetStateRva;
+
+    const std::uintptr_t slotAkSetSwitch = moduleBase + kSlotAkSetSwitchRva;
+    std::uintptr_t curAkSetSwitch = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotAkSetSwitch), &curAkSetSwitch,
+                  sizeof(curAkSetSwitch)) ||
+        (curAkSetSwitch != 0 &&
+         curAkSetSwitch != reinterpret_cast<std::uintptr_t>(&SlotDetour_AkSetSwitch))) {
+        LogLine(L"[gameplay] ak_set_switch slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineAkSetSwitch = moduleBase + kTrampAkSetSwitchRva;
+
+    const std::uintptr_t slotHasWarehouseItem = moduleBase + kSlotHasWarehouseItemRva;
+    std::uintptr_t curHasWarehouseItem = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotHasWarehouseItem), &curHasWarehouseItem,
+                  sizeof(curHasWarehouseItem)) ||
+        (curHasWarehouseItem != 0 &&
+         curHasWarehouseItem != reinterpret_cast<std::uintptr_t>(&SlotDetour_HasWarehouseItem))) {
+        LogLine(L"[gameplay] has_warehouse_item slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineHasWarehouseItem = moduleBase + kTrampHasWarehouseItemRva;
+
+    const std::uintptr_t slotCollListInGame = moduleBase + kSlotCollListInGameRva;
+    std::uintptr_t curCollListInGame = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotCollListInGame), &curCollListInGame,
+                  sizeof(curCollListInGame)) ||
+        (curCollListInGame != 0 &&
+         curCollListInGame != reinterpret_cast<std::uintptr_t>(&SlotDetour_CollectibleListInGame))) {
+        LogLine(L"[gameplay] coll_list_ingame slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineCollListInGame = moduleBase + kTrampCollListInGameRva;
+
+    const std::uintptr_t slotCollListProfile = moduleBase + kSlotCollListProfileRva;
+    std::uintptr_t curCollListProfile = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotCollListProfile), &curCollListProfile,
+                  sizeof(curCollListProfile)) ||
+        (curCollListProfile != 0 &&
+         curCollListProfile != reinterpret_cast<std::uintptr_t>(&SlotDetour_CollectibleListProfile))) {
+        LogLine(L"[gameplay] coll_list_profile slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineCollListProfile = moduleBase + kTrampCollListProfileRva;
+
+    const std::uintptr_t slotCampaignComplete = moduleBase + kSlotCampaignCompleteRva;
+    std::uintptr_t curCampaignComplete = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotCampaignComplete), &curCampaignComplete,
+                  sizeof(curCampaignComplete)) ||
+        (curCampaignComplete != 0 &&
+         curCampaignComplete != reinterpret_cast<std::uintptr_t>(&SlotDetour_CampaignComplete))) {
+        LogLine(L"[gameplay] campaign_complete slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineCampaignComplete = moduleBase + kTrampCampaignCompleteRva;
+
+    const std::uintptr_t slotCollPopulate = moduleBase + kSlotCollPopulateRva;
+    std::uintptr_t curCollPopulate = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotCollPopulate), &curCollPopulate,
+                  sizeof(curCollPopulate)) ||
+        (curCollPopulate != 0 &&
+         curCollPopulate != reinterpret_cast<std::uintptr_t>(&SlotDetour_CollectibleManagerPopulate))) {
+        LogLine(L"[gameplay] coll_populate slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineCollPopulate = moduleBase + kTrampCollPopulateRva;
+
+    const std::uintptr_t slotApplyCosmeticSkin = moduleBase + kSlotApplyCosmeticSkinRva;
+    std::uintptr_t curApplyCosmeticSkin = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotApplyCosmeticSkin), &curApplyCosmeticSkin,
+                  sizeof(curApplyCosmeticSkin)) ||
+        (curApplyCosmeticSkin != 0 &&
+         curApplyCosmeticSkin != reinterpret_cast<std::uintptr_t>(&SlotDetour_ApplyCosmeticSkinData))) {
+        LogLine(L"[gameplay] apply_cosmetic_skin slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineApplyCosmeticSkin = moduleBase + kTrampApplyCosmeticSkinRva;
+
+    const std::uintptr_t slotFxAllocHandle = moduleBase + kSlotFxAllocHandleRva;
+    std::uintptr_t curFxAllocHandle = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotFxAllocHandle), &curFxAllocHandle,
+                  sizeof(curFxAllocHandle)) ||
+        (curFxAllocHandle != 0 &&
+         curFxAllocHandle != reinterpret_cast<std::uintptr_t>(&SlotDetour_FxAllocHandle))) {
+        LogLine(L"[gameplay] fx_alloc_handle slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineFxAllocHandle = moduleBase + kTrampFxAllocHandleRva;
+
+    const std::uintptr_t slotEquippedSerialize = moduleBase + kSlotEquippedSerializeRva;
+    std::uintptr_t curEquippedSerialize = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotEquippedSerialize), &curEquippedSerialize,
+                  sizeof(curEquippedSerialize)) ||
+        (curEquippedSerialize != 0 &&
+         curEquippedSerialize != reinterpret_cast<std::uintptr_t>(&SlotDetour_EquippedSerialize))) {
+        LogLine(L"[gameplay] equipped_serialize slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineEquippedSerialize = moduleBase + kTrampEquippedSerializeRva;
+
+    const std::uintptr_t slotSetCosmeticFx = moduleBase + kSlotSetCosmeticFxRva;
+    std::uintptr_t curSetCosmeticFx = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotSetCosmeticFx), &curSetCosmeticFx,
+                  sizeof(curSetCosmeticFx)) ||
+        (curSetCosmeticFx != 0 &&
+         curSetCosmeticFx != reinterpret_cast<std::uintptr_t>(&SlotDetour_SetCosmeticSkinFX))) {
+        LogLine(L"[gameplay] set_cosmetic_fx slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineSetCosmeticFx = moduleBase + kTrampSetCosmeticFxRva;
+
+    const std::uintptr_t slotFxSetup = moduleBase + kSlotFxSetupRva;
+    std::uintptr_t curFxSetup = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotFxSetup), &curFxSetup,
+                  sizeof(curFxSetup)) ||
+        (curFxSetup != 0 &&
+         curFxSetup != reinterpret_cast<std::uintptr_t>(&SlotDetour_FxSetup))) {
+        LogLine(L"[gameplay] fx_setup slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineFxSetup = moduleBase + kTrampFxSetupRva;
+
+    const std::uintptr_t slotFxStartParticle = moduleBase + kSlotFxStartParticleRva;
+    std::uintptr_t curFxStartParticle = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotFxStartParticle), &curFxStartParticle,
+                  sizeof(curFxStartParticle)) ||
+        (curFxStartParticle != 0 &&
+         curFxStartParticle != reinterpret_cast<std::uintptr_t>(&SlotDetour_FxStartParticle))) {
+        LogLine(L"[gameplay] fx_start_particle slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineFxStartParticle = moduleBase + kTrampFxStartParticleRva;
+
+    const std::uintptr_t slotFxUpdateParticle = moduleBase + kSlotFxUpdateParticleRva;
+    std::uintptr_t curFxUpdateParticle = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotFxUpdateParticle), &curFxUpdateParticle,
+                  sizeof(curFxUpdateParticle)) ||
+        (curFxUpdateParticle != 0 &&
+         curFxUpdateParticle != reinterpret_cast<std::uintptr_t>(&SlotDetour_FxUpdateParticle))) {
+        LogLine(L"[gameplay] fx_update_particle slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineFxUpdateParticle = moduleBase + kTrampFxUpdateParticleRva;
+
+    const std::uintptr_t slotFxStartLight = moduleBase + kSlotFxStartLightRva;
+    std::uintptr_t curFxStartLight = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotFxStartLight), &curFxStartLight,
+                  sizeof(curFxStartLight)) ||
+        (curFxStartLight != 0 &&
+         curFxStartLight != reinterpret_cast<std::uintptr_t>(&SlotDetour_FxStartLight))) {
+        LogLine(L"[gameplay] fx_start_light slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineFxStartLight = moduleBase + kTrampFxStartLightRva;
+
+    const std::uintptr_t slotFxUpdateLight = moduleBase + kSlotFxUpdateLightRva;
+    std::uintptr_t curFxUpdateLight = 0;
+    if (!SafeRead(reinterpret_cast<void*>(slotFxUpdateLight), &curFxUpdateLight,
+                  sizeof(curFxUpdateLight)) ||
+        (curFxUpdateLight != 0 &&
+         curFxUpdateLight != reinterpret_cast<std::uintptr_t>(&SlotDetour_FxUpdateLight))) {
+        LogLine(L"[gameplay] fx_update_light slot unreadable; refusing.");
+        return false;
+    }
+    g_trampolineFxUpdateLight = moduleBase + kTrampFxUpdateLightRva;
+
     if (!WriteSlot(slotScore, reinterpret_cast<std::uintptr_t>(&SlotDetour_AddScore)) ||
         !WriteSlot(slotDamage, reinterpret_cast<std::uintptr_t>(&SlotDetour_DeferredDamage)) ||
         !WriteSlot(slotParry, reinterpret_cast<std::uintptr_t>(&SlotDetour_ShieldParry)) ||
@@ -6021,7 +11081,31 @@ bool InstallGameplayBridge() {
         !WriteSlot(slotHudScrPreUpd, reinterpret_cast<std::uintptr_t>(&SlotDetour_HudScreenPreUpdate)) ||
         !WriteSlot(slotBossScrDtor, reinterpret_cast<std::uintptr_t>(&SlotDetour_BossScreenDtor)) ||
         !WriteSlot(slotBossBarBcast, reinterpret_cast<std::uintptr_t>(&SlotDetour_BossBarBroadcast)) ||
-        !WriteSlot(slotBossBarDeact, reinterpret_cast<std::uintptr_t>(&SlotDetour_BossBarDeactivate))) {
+        !WriteSlot(slotBossBarDeact, reinterpret_cast<std::uintptr_t>(&SlotDetour_BossBarDeactivate)) ||
+        !WriteSlot(slotAeKillAllEnc, reinterpret_cast<std::uintptr_t>(&SlotDetour_AeKillAllInEncounter)) ||
+        !WriteSlot(slotAeEncUserFlag, reinterpret_cast<std::uintptr_t>(&SlotDetour_AeEncUserFlag)) ||
+        !WriteSlot(slotPerkAdd, reinterpret_cast<std::uintptr_t>(&SlotDetour_PerkAdd)) ||
+        !WriteSlot(slotAnimLogicEvent, reinterpret_cast<std::uintptr_t>(&SlotDetour_HandleAnimLogicEvent)) ||
+        !WriteSlot(slotGlobalEncUpdate, reinterpret_cast<std::uintptr_t>(&SlotDetour_GlobalEncUpdate)) ||
+        !WriteSlot(slotBreakMoraleShield, reinterpret_cast<std::uintptr_t>(&SlotDetour_BreakMoraleShield)) ||
+        !WriteSlot(slotNoticeAiKill, reinterpret_cast<std::uintptr_t>(&SlotDetour_Notice_AIKill)) ||
+        !WriteSlot(slotLogicDispatch, reinterpret_cast<std::uintptr_t>(&SlotDetour_LogicDispatch)) ||
+        !WriteSlot(slotAkSetState, reinterpret_cast<std::uintptr_t>(&SlotDetour_AkSetState)) ||
+        !WriteSlot(slotAkSetSwitch, reinterpret_cast<std::uintptr_t>(&SlotDetour_AkSetSwitch)) ||
+        !WriteSlot(slotHasWarehouseItem, reinterpret_cast<std::uintptr_t>(&SlotDetour_HasWarehouseItem)) ||
+        !WriteSlot(slotCollListInGame, reinterpret_cast<std::uintptr_t>(&SlotDetour_CollectibleListInGame)) ||
+        !WriteSlot(slotCollListProfile, reinterpret_cast<std::uintptr_t>(&SlotDetour_CollectibleListProfile)) ||
+        !WriteSlot(slotCampaignComplete, reinterpret_cast<std::uintptr_t>(&SlotDetour_CampaignComplete)) ||
+        !WriteSlot(slotCollPopulate, reinterpret_cast<std::uintptr_t>(&SlotDetour_CollectibleManagerPopulate)) ||
+        !WriteSlot(slotApplyCosmeticSkin, reinterpret_cast<std::uintptr_t>(&SlotDetour_ApplyCosmeticSkinData)) ||
+        !WriteSlot(slotFxAllocHandle, reinterpret_cast<std::uintptr_t>(&SlotDetour_FxAllocHandle)) ||
+        !WriteSlot(slotEquippedSerialize, reinterpret_cast<std::uintptr_t>(&SlotDetour_EquippedSerialize)) ||
+        !WriteSlot(slotSetCosmeticFx, reinterpret_cast<std::uintptr_t>(&SlotDetour_SetCosmeticSkinFX)) ||
+        !WriteSlot(slotFxSetup, reinterpret_cast<std::uintptr_t>(&SlotDetour_FxSetup)) ||
+        !WriteSlot(slotFxStartParticle, reinterpret_cast<std::uintptr_t>(&SlotDetour_FxStartParticle)) ||
+        !WriteSlot(slotFxUpdateParticle, reinterpret_cast<std::uintptr_t>(&SlotDetour_FxUpdateParticle)) ||
+        !WriteSlot(slotFxStartLight, reinterpret_cast<std::uintptr_t>(&SlotDetour_FxStartLight)) ||
+        !WriteSlot(slotFxUpdateLight, reinterpret_cast<std::uintptr_t>(&SlotDetour_FxUpdateLight))) {
         LogLine(L"[gameplay] slot write failed.");
         return false;
     }
@@ -6070,6 +11154,76 @@ bool InstallGameplayBridge() {
     g_slotValues[20] = reinterpret_cast<std::uintptr_t>(&SlotDetour_BossBarBroadcast);
     g_slotAddrs[21] = slotBossBarDeact;
     g_slotValues[21] = reinterpret_cast<std::uintptr_t>(&SlotDetour_BossBarDeactivate);
+    g_slotAddrs[22] = slotAeKillAllEnc;
+    g_slotValues[22] = reinterpret_cast<std::uintptr_t>(&SlotDetour_AeKillAllInEncounter);
+    g_slotAddrs[23] = slotAeEncUserFlag;
+    g_slotValues[23] = reinterpret_cast<std::uintptr_t>(&SlotDetour_AeEncUserFlag);
+    g_slotAddrs[24] = slotPerkAdd;
+    g_slotValues[24] = reinterpret_cast<std::uintptr_t>(&SlotDetour_PerkAdd);
+    g_slotAddrs[25] = slotAnimLogicEvent;
+    g_slotValues[25] = reinterpret_cast<std::uintptr_t>(&SlotDetour_HandleAnimLogicEvent);
+    g_slotAddrs[26] = slotGlobalEncUpdate;
+    g_slotValues[26] = reinterpret_cast<std::uintptr_t>(&SlotDetour_GlobalEncUpdate);
+    g_slotAddrs[27] = slotBreakMoraleShield;
+    g_slotValues[27] = reinterpret_cast<std::uintptr_t>(&SlotDetour_BreakMoraleShield);
+    g_slotAddrs[28] = slotNoticeAiKill;
+    g_slotValues[28] = reinterpret_cast<std::uintptr_t>(&SlotDetour_Notice_AIKill);
+    g_slotAddrs[29] = slotLogicDispatch;
+    g_slotValues[29] = reinterpret_cast<std::uintptr_t>(&SlotDetour_LogicDispatch);
+    g_slotAddrs[30] = slotAkSetState;
+    g_slotValues[30] = reinterpret_cast<std::uintptr_t>(&SlotDetour_AkSetState);
+    g_slotAddrs[31] = slotAkSetSwitch;
+    g_slotValues[31] = reinterpret_cast<std::uintptr_t>(&SlotDetour_AkSetSwitch);
+    g_slotAddrs[32] = slotHasWarehouseItem;
+    g_slotValues[32] = reinterpret_cast<std::uintptr_t>(&SlotDetour_HasWarehouseItem);
+    g_slotAddrs[33] = slotCollListInGame;
+    g_slotValues[33] = reinterpret_cast<std::uintptr_t>(&SlotDetour_CollectibleListInGame);
+    g_slotAddrs[34] = slotCollListProfile;
+    g_slotValues[34] = reinterpret_cast<std::uintptr_t>(&SlotDetour_CollectibleListProfile);
+    g_slotAddrs[35] = slotCampaignComplete;
+    g_slotValues[35] = reinterpret_cast<std::uintptr_t>(&SlotDetour_CampaignComplete);
+    g_slotAddrs[36] = slotCollPopulate;
+    g_slotValues[36] = reinterpret_cast<std::uintptr_t>(&SlotDetour_CollectibleManagerPopulate);
+    g_slotAddrs[37] = slotApplyCosmeticSkin;
+    g_slotValues[37] = reinterpret_cast<std::uintptr_t>(&SlotDetour_ApplyCosmeticSkinData);
+    g_slotAddrs[38] = slotFxAllocHandle;
+    g_slotValues[38] = reinterpret_cast<std::uintptr_t>(&SlotDetour_FxAllocHandle);
+    g_slotAddrs[39] = slotEquippedSerialize;
+    g_slotValues[39] = reinterpret_cast<std::uintptr_t>(&SlotDetour_EquippedSerialize);
+    g_slotAddrs[40] = slotSetCosmeticFx;
+    g_slotValues[40] = reinterpret_cast<std::uintptr_t>(&SlotDetour_SetCosmeticSkinFX);
+    g_slotAddrs[41] = slotFxSetup;
+    g_slotValues[41] = reinterpret_cast<std::uintptr_t>(&SlotDetour_FxSetup);
+    g_slotAddrs[42] = slotFxStartParticle;
+    g_slotValues[42] = reinterpret_cast<std::uintptr_t>(&SlotDetour_FxStartParticle);
+    g_slotAddrs[43] = slotFxUpdateParticle;
+    g_slotValues[43] = reinterpret_cast<std::uintptr_t>(&SlotDetour_FxUpdateParticle);
+    g_slotAddrs[44] = slotFxStartLight;
+    g_slotValues[44] = reinterpret_cast<std::uintptr_t>(&SlotDetour_FxStartLight);
+    g_slotAddrs[45] = slotFxUpdateLight;
+    g_slotValues[45] = reinterpret_cast<std::uintptr_t>(&SlotDetour_FxUpdateLight);
+
+    // CRITICAL ORDERING: Reassert and verify that SlotDetour_FxAllocHandle is active
+    // BEFORE enabling g_enableOldFxManager so ZERO legacy non-cosmetic callers can ever
+    // allocate an idFXManager handle.
+    ReassertSlots();
+    std::uintptr_t verifiedFxSlot = 0;
+    if (SafeRead(reinterpret_cast<void*>(slotFxAllocHandle), &verifiedFxSlot, sizeof(verifiedFxSlot)) &&
+        verifiedFxSlot == reinterpret_cast<std::uintptr_t>(&SlotDetour_FxAllocHandle)) {
+        OldFxCvarSetResult fxCvar{};
+        SetEnableOldFxManagerCvarSeh(moduleBase, true, &fxCvar);
+        wchar_t fxLine[224]{};
+        swprintf_s(fxLine,
+                   L"[purga-skins] g_enableOldFxManager -> %d (cosmetic-gated, nameOk=%d setStr=%d fb=%d exc=%d)",
+                   fxCvar.intValueAfter,
+                   fxCvar.verifiedName ? 1 : 0,
+                   fxCvar.setStringOk ? 1 : 0,
+                   fxCvar.directFallbackUsed ? 1 : 0,
+                   fxCvar.exceptionCaught ? 1 : 0);
+        LogLine(fxLine);
+    } else {
+        LogLine(L"[purga-skins] fx_alloc_handle slot verification failed; keeping g_enableOldFxManager=0.");
+    }
 
     // Self-test: invoke the AddScore entry directly with null arguments (the
     // original rejects a null scoring item early, so this is side-effect free).
@@ -6082,9 +11236,9 @@ bool InstallGameplayBridge() {
         LogLine(L"[gameplay] self-test call returned.");
     }
 
-    wchar_t line[256]{};
+    wchar_t line[288]{};
     swprintf_s(line,
-               L"[gameplay] active (AddScore + DeferredDamage + ShieldParry + AIKilled + HUD + Damage + SpearMeter + PurgaMode + TargetSpawn + BlueFire + MultiBossHUD), stage %d.",
+               L"[gameplay] active (AddScore + DeferredDamage + ShieldParry + AIKilled + HUD + Damage + SpearMeter + PurgaMode + JuicioFinal + PurgaRewards + TargetSpawn + BlueFire + MultiBossHUD + PurgaTwinLeaders + MoraleSync + ExtraWaves + RocolaMusic), stage %d.",
                g_gameplayStage.load());
     LogLine(line);
 

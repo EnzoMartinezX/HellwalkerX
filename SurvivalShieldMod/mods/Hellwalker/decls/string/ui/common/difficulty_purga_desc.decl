@@ -14,6 +14,7 @@
 				item[2] = <%+ Champions, Leaders, and Mini-Bosses spawn in pairs%>;
 				item[3] = <%+ Enemies hit extremely hard%>;
 				item[4] = <%+ Enemies are extremely aggressive%>;
+				item[5] = <%+ Base Campaign reward: Hellwalker skin%>;
 			}
 			"french" = {
 				num = 7;
@@ -56,6 +57,7 @@
 				item[2] = <%+ Campeones, líderes y minijefes duplicados%>;
 				item[3] = <%+ Los enemigos infligen un daño enorme%>;
 				item[4] = <%+ Los enemigos son extremadamente agresivos%>;
+				item[5] = <%+ Recompensa (campaña base): skin Hellwalker%>;
 			}
 			"polish" = {
 				num = 7;
@@ -91,6 +93,7 @@
 				item[2] = <%+ Campeones, líderes y minijefes duplicados%>;
 				item[3] = <%+ Los enemigos infligen un daño enorme%>;
 				item[4] = <%+ Los enemigos son extremadamente agresivos%>;
+				item[5] = <%+ Recompensa (campaña base): skin Hellwalker%>;
 			}
 			"traditional_chinese" = {
 				num = 7;

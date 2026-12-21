@@ -303,6 +303,174 @@ HOOK_SPECS = [
         "prologue": bytes.fromhex("40534883EC20"),
         "slot": MYDATA_RVA + 0xD8,
     },
+    {
+        "name": "ae_kill_all_enc",
+        "symbol": "idAI_AnimEvent_KillAllAIInCurrentEncounter",
+        "entry": 0x00ED26B0,
+        "prologue": bytes.fromhex("48896C2410"),
+        "slot": MYDATA_RVA + 0xE0,
+    },
+    {
+        "name": "ae_enc_user_flag",
+        "symbol": "idAI_AnimEvent_EncounterRaiseUserFlag",
+        "entry": 0x00ED0980,
+        "prologue": bytes.fromhex("4C8BDC5355"),
+        "slot": MYDATA_RVA + 0xE8,
+    },
+    {
+        "name": "perk_add",
+        "symbol": "idPerkComponent_AddPerk_PostNull",
+        "entry": 0x0174A169,
+        "prologue": bytes.fromhex("44884C2420"),
+        "slot": MYDATA_RVA + 0xF0,
+    },
+    {
+        "name": "anim_logic_event",
+        "symbol": "idLogicSystemLocal_HandleAnimLogicEvent",
+        "entry": 0x0161AE30,
+        "prologue": bytes.fromhex("48895C2410"),
+        "slot": MYDATA_RVA + 0xF8,
+    },
+    {
+        "name": "global_enc_update",
+        "symbol": "idGlobalEncounterManager_UpdateAudio",
+        "entry": 0x0141A3E0,
+        "prologue": bytes.fromhex("4C8BDC554155"),
+        "slot": MYDATA_RVA + 0x100,
+    },
+    {
+        "name": "break_morale_shield",
+        "symbol": "idEncounterManager_BreakMoraleShield",
+        "entry": 0x014020B0,
+        "prologue": bytes.fromhex("48895C2410"),
+        "slot": MYDATA_RVA + 0x108,
+    },
+    {
+        "name": "notice_ai_kill",
+        "symbol": "idEncounterManager_Notice_AIKill",
+        "entry": 0x013E4970,
+        "prologue": bytes.fromhex("40555356574155"),
+        "slot": MYDATA_RVA + 0x110,
+    },
+    {
+        "name": "logic_dispatch",
+        "symbol": "idLogicSystemLocal_DispatchEvent",
+        "entry": 0x00809340,
+        "prologue": bytes.fromhex("48895C2408"),
+        "slot": MYDATA_RVA + 0x118,
+    },
+    {
+        "name": "ak_set_state",
+        "symbol": "AK_SoundEngine_SetState",
+        "entry": 0x02391820,
+        "prologue": bytes.fromhex("48895C2408"),
+        "slot": MYDATA_RVA + 0x120,
+    },
+    {
+        "name": "ak_set_switch",
+        "symbol": "AK_SoundEngine_SetSwitch",
+        "entry": 0x02391920,
+        "prologue": bytes.fromhex("48895C2408"),
+        "slot": MYDATA_RVA + 0x128,
+    },
+    {
+        "name": "has_warehouse_item",
+        "symbol": "idPlayerProfile_HasWarehouseItem",
+        "entry": 0x0160C500,
+        "prologue": bytes.fromhex("4C8BCA4C8BC1"),
+        "slot": MYDATA_RVA + 0x130,
+    },
+    {
+        "name": "coll_list_ingame",
+        "symbol": "idCollectibleManager_GetListInGame",
+        "entry": 0x01925AF0,
+        "prologue": bytes.fromhex("48895C2408"),
+        "slot": MYDATA_RVA + 0x138,
+    },
+    {
+        "name": "coll_list_profile",
+        "symbol": "idCollectibleManager_GetListProfile",
+        "entry": 0x01925BF0,
+        "prologue": bytes.fromhex("48895C2408"),
+        "slot": MYDATA_RVA + 0x140,
+    },
+    {
+        "name": "campaign_complete",
+        "symbol": "idUIWidget_Campaign_Complete_Activate",
+        "entry": 0x01EC8D80,
+        "prologue": bytes.fromhex("4C8BDC555357"),
+        "slot": MYDATA_RVA + 0x148,
+    },
+    {
+        "name": "coll_populate",
+        "symbol": "idCollectibleManager_Populate",
+        "entry": 0x01925F10,
+        "prologue": bytes.fromhex("4053574883EC28"),
+        "slot": MYDATA_RVA + 0x150,
+    },
+    {
+        "name": "apply_cosmetic_skin",
+        "symbol": "idAnimatedEntity_ApplyCosmeticSkinData",
+        "entry": 0x0136C650,
+        "prologue": bytes.fromhex("44884C2420"),
+        "slot": MYDATA_RVA + 0x158,
+    },
+    {
+        "name": "fx_alloc_handle",
+        "symbol": "idFXManager_AllocHandle",
+        "entry": 0x02C68020,
+        "prologue": bytes.fromhex("48895C2408"),
+        "slot": MYDATA_RVA + 0x160,
+    },
+    {
+        "name": "equipped_serialize",
+        "symbol": "idEquippedManager_Serialize",
+        "entry": 0x015F9DA0,
+        "prologue": bytes.fromhex("40555657488D6C24F0"),
+        "slot": MYDATA_RVA + 0x168,
+    },
+    {
+        "name": "set_cosmetic_fx",
+        "symbol": "idAnimatedEntity_SetCosmeticSkinFX",
+        "entry": 0x01374870,
+        "prologue": bytes.fromhex("4053554154"),
+        "slot": MYDATA_RVA + 0x170,
+    },
+    {
+        "name": "fx_setup",
+        "symbol": "idFXManager_SetupFX",
+        "entry": 0x02C6D840,
+        "prologue": bytes.fromhex("48895C2410"),
+        "slot": MYDATA_RVA + 0x178,
+    },
+    {
+        "name": "fx_start_particle",
+        "symbol": "idFXSingleAction_StartParticle",
+        "entry": 0x02C6F9A0,
+        "prologue": bytes.fromhex("48895C2418"),
+        "slot": MYDATA_RVA + 0x180,
+    },
+    {
+        "name": "fx_update_particle",
+        "symbol": "idFXSingleAction_UpdateParticle",
+        "entry": 0x02C69A50,
+        "prologue": bytes.fromhex("488BC4554156"),
+        "slot": MYDATA_RVA + 0x188,
+    },
+    {
+        "name": "fx_start_light",
+        "symbol": "idFXSingleAction_StartLight",
+        "entry": 0x02C6ECF0,
+        "prologue": bytes.fromhex("4889742418"),
+        "slot": MYDATA_RVA + 0x190,
+    },
+    {
+        "name": "fx_update_light",
+        "symbol": "idFXSingleAction_UpdateLight",
+        "entry": 0x02C753E0,
+        "prologue": bytes.fromhex("48895C2410"),
+        "slot": MYDATA_RVA + 0x198,
+    },
 ]
 
 # Extra vanilla campaign save slots (AUTOSAVE10, AUTOSAVE11):
@@ -310,12 +478,29 @@ HOOK_SPECS = [
 # comparing eax < 0x0B (0..10). Raising the upper bound to 0x0D (0..12) lets the
 # dynamic profile map persist GAME-AUTOSAVE11 as well while remaining 100% safe
 # if the game is ever launched vanilla.
+#
+# Cosmetic FX crash fix (idDeclParticle::PostParse @ RVA 0x008FEA73):
+# When r_freeParticleStageData != 0 (default "1"), PostParse frees the CPU
+# stages array and overwrites rtStages[i].stagePtr with debug poison
+# 0xDEADBEEFDEADBEEF (`movabs r8, 0xdeadbeefdeadbeef`). Native idFXManager
+# particle starts at 0x142C6FB13 and 0x142C70253 already null-check stagePtr
+# (`test rcx, rcx; je skip`) before reading `[rcx + 0x155]`, so changing the
+# 8-byte immediate to 0 (`movabs r8, 0`) lets freed stagePtr skip cleanly at
+# zero RAM cost without shifting any thunks or trampolines.
 EXTRA_BYTE_PATCHES = [
     (
         "Profile GAME-AUTOSAVE%d loop 0..12",
         0x01B5572D,
         bytes.fromhex("8B442458FFC08944245883F80B0F8C20FDFFFF"),
         bytes.fromhex("8B442458FFC08944245883F80D0F8C20FDFFFF"),
+        False,
+    ),
+    (
+        "idDeclParticle::PostParse null freed rtStages.stagePtr",
+        0x008FEA73,
+        bytes.fromhex("49B8EFBEADDEEFBEADDE"),
+        bytes.fromhex("49B80000000000000000"),
+        True,
     ),
 ]
 
@@ -428,16 +613,21 @@ def main(argv: list[str] | None = None) -> int:
         forbidden_rvas.add(rva)
         print(f"atlan: {name} @ RVA 0x{rva:08X}")
 
-    for name, patch_rva, vanilla_bytes, patched_bytes in EXTRA_BYTE_PATCHES:
+    for name, patch_rva, vanilla_bytes, patched_bytes, require_unique in EXTRA_BYTE_PATCHES:
         assert len(vanilla_bytes) == len(patched_bytes)
         poff = rva_to_off(secs, patch_rva)
         actual = bytes(data[poff : poff + len(vanilla_bytes)])
         if actual != vanilla_bytes:
             print(f"ERROR: byte patch '{name}' mismatch at 0x{patch_rva:08X}: {actual.hex()} != {vanilla_bytes.hex()}")
             return 5
+        if require_unique:
+            first = data.find(vanilla_bytes)
+            if first != poff or data.find(vanilla_bytes, first + 1) != -1:
+                print(f"ERROR: byte patch '{name}' did not match uniquely at 0x{patch_rva:08X}")
+                return 5
         data[poff : poff + len(patched_bytes)] = patched_bytes
         forbidden_rvas.add(patch_rva)
-        print(f"patch: {name} @ RVA 0x{patch_rva:08X}")
+        print(f"patch: {name} @ RVA 0x{patch_rva:08X} (off 0x{poff:08X})")
 
     for spec in HOOK_SPECS:
         forbidden_rvas.add(spec["entry"])

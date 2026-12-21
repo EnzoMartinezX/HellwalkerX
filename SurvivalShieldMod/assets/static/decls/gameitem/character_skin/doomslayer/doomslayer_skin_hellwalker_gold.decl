@@ -1,0 +1,347 @@
+{
+	inherit = "character_skin/doomslayer/doomslayer_skin_set_a";
+	edit = {
+		thirdPersonSkinData = {
+			cosmeticSkinFX = "cosmetic/hellwalker_slayer_3p";
+			cosmeticMaterialInfo = {
+				item[2] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1001/doomslayer_hellwalker_gold_torso_1001";
+				}
+				item[4] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1002/doomslayer_hellwalker_gold_torso_1002";
+				}
+				item[6] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1003/doomslayer_hellwalker_gold_torso_1003";
+				}
+				item[7] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1004/doomslayer_hellwalker_gold_torso_1004";
+				}
+				item[12] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1005/doomslayer_hellwalker_gold_torso_1005";
+				}
+				item[13] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1006/doomslayer_hellwalker_gold_torso_1006";
+				}
+				item[16] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1011/doomslayer_hellwalker_gold_arms_legs_1011";
+				}
+				item[17] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1012/doomslayer_hellwalker_gold_arms_legs_1012";
+				}
+				item[22] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1015/doomslayer_hellwalker_gold_arms_legs_1015";
+				}
+				item[23] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1016/doomslayer_hellwalker_gold_arms_legs_1016";
+				}
+				item[27] = {
+					to = "models/customization/characters/doomslayer/hellwalker/1031/doomslayer_hellwalker_glass_1031";
+				}
+				item[28] = {
+					to = "models/customization/characters/doomslayer/hellwalker/1031/doomslayer_hellwalker_glass_bulb_1031";
+				}
+			}
+		}
+		firstPersonSkinData = {
+			cosmeticSkinFX = "cosmetic/hellwalker_slayer_1p";
+			cosmeticMaterialInfo = {
+				item[0] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1001/doomslayer_hellwalker_gold_1p_1001";
+				}
+				item[1] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1002/doomslayer_hellwalker_gold_1p_1002";
+				}
+				item[3] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1003/doomslayer_hellwalker_gold_1p_1003";
+				}
+				item[4] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1004/doomslayer_hellwalker_gold_1p_1004";
+				}
+				item[6] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1005/doomslayer_hellwalker_gold_1p_1005";
+				}
+				item[7] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1006/doomslayer_hellwalker_gold_1p_1006";
+				}
+				item[9] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1011/doomslayer_hellwalker_gold_arms_legs_1011";
+				}
+				item[10] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1012/doomslayer_hellwalker_gold_arms_legs_1012";
+				}
+				item[13] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1015/doomslayer_hellwalker_gold_arms_legs_1015";
+				}
+				item[14] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1016/doomslayer_hellwalker_gold_arms_legs_1016";
+				}
+			}
+		}
+		tbBodySkinData = {
+			cosmeticSkinFX = "cosmetic/hellwalker_slayer_1p";
+			cosmeticMaterialInfo = {
+				item[0] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1001/doomslayer_hellwalker_gold_1p_1001";
+				}
+				item[1] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1002/doomslayer_hellwalker_gold_1p_1002";
+				}
+				item[4] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1003/doomslayer_hellwalker_gold_1p_1003";
+				}
+				item[5] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1004/doomslayer_hellwalker_gold_1p_1004";
+				}
+				item[6] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1004/doomslayer_hellwalker_gold_torso_1004";
+				}
+				item[7] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1005/doomslayer_hellwalker_gold_1p_1005";
+				}
+				item[8] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1006/doomslayer_hellwalker_gold_1p_1006";
+				}
+				item[9] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1006/doomslayer_hellwalker_gold_torso_1006";
+				}
+				item[11] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1011/doomslayer_hellwalker_gold_arms_legs_1011";
+				}
+				item[12] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1012/doomslayer_hellwalker_gold_arms_legs_1012";
+				}
+				item[18] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1015/doomslayer_hellwalker_gold_arms_legs_1015";
+				}
+				item[19] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1016/doomslayer_hellwalker_gold_arms_legs_1016";
+				}
+				item[21] = {
+					to = "models/customization/weapons/shield/hellwalker_gold/shield_a_hellwalker_gold";
+				}
+			}
+		}
+		cinematicSkinData = {
+			cosmeticSkinFX = "cosmetic/hellwalker_slayer_cine";
+			cosmeticMaterialInfo = {
+				item[0] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1001/doomslayer_hellwalker_gold_torso_1001";
+				}
+				item[1] = {
+					to = "models/customization/characters/doomslayer/hellwalker/1031/doomslayer_hellwalker_glass_clawed";
+				}
+				item[3] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1002/doomslayer_hellwalker_gold_torso_1002";
+				}
+				item[5] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1003/doomslayer_hellwalker_gold_torso_1003";
+				}
+				item[6] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1004/doomslayer_hellwalker_gold_torso_1004";
+				}
+				item[10] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1005/doomslayer_hellwalker_gold_torso_1005";
+				}
+				item[11] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1006/doomslayer_hellwalker_gold_torso_1006";
+				}
+				item[14] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1011/doomslayer_hellwalker_gold_arms_legs_1011";
+				}
+				item[15] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1012/doomslayer_hellwalker_gold_arms_legs_1012";
+				}
+				item[20] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1015/doomslayer_hellwalker_gold_arms_legs_1015";
+				}
+				item[21] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1016/doomslayer_hellwalker_gold_arms_legs_1016";
+				}
+				item[23] = {
+					to = "models/customization/characters/doomslayer/hellwalker/1031/doomslayer_hellwalker_glass_bulb_1031";
+				}
+				item[24] = {
+					to = "models/customization/characters/doomslayer/hellwalker/1031/doomslayer_hellwalker_glass_1031";
+				}
+			}
+		}
+		bloodySkinData = {
+			cosmeticSkinFX = "cosmetic/hellwalker_slayer_cine";
+			cosmeticMaterialInfo = {
+				item[1] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1001/doomslayer_hellwalker_gold_bloody_torso_1001";
+				}
+				item[3] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1002/doomslayer_hellwalker_gold_bloody_torso_1002";
+				}
+				item[4] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1003/doomslayer_hellwalker_gold_bloody_torso_1003";
+				}
+				item[5] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1004/doomslayer_hellwalker_gold_bloody_torso_1004";
+				}
+				item[7] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1005/doomslayer_hellwalker_gold_bloody_torso_1005";
+				}
+				item[8] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1006/doomslayer_hellwalker_gold_bloody_torso_1006";
+				}
+				item[10] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1011/doomslayer_hellwalker_gold_bloody_arms_legs_1011";
+				}
+				item[11] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1012/doomslayer_hellwalker_gold_bloody_arms_legs_1012";
+				}
+				item[14] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1015/doomslayer_hellwalker_gold_bloody_arms_legs_1015";
+				}
+				item[15] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1016/doomslayer_hellwalker_gold_bloody_arms_legs_1016";
+				}
+				item[18] = {
+					to = "models/customization/characters/doomslayer/hellwalker/1031/doomslayer_hellwalker_glass_1031";
+				}
+			}
+		}
+		acidSkinData = {
+			cosmeticSkinFX = "cosmetic/hellwalker_slayer_cine";
+			cosmeticMaterialInfo = {
+				item[0] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1011/doomslayer_hellwalker_gold_arms_legs_1011";
+				}
+				item[1] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1012/doomslayer_hellwalker_gold_arms_legs_1012";
+				}
+				item[4] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1015/doomslayer_hellwalker_gold_arms_legs_1015";
+				}
+				item[5] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1016/doomslayer_hellwalker_gold_arms_legs_1016";
+				}
+				item[9] = {
+					to = "models/customization/characters/doomslayer/hellwalker/1031/doomslayer_hellwalker_glass_1031";
+				}
+				item[11] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1001/doomslayer_hellwalker_gold_torso_1001";
+				}
+				item[12] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1002/doomslayer_hellwalker_gold_acid_torso_1002";
+				}
+				item[13] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1003/doomslayer_hellwalker_gold_acid_torso_1003";
+				}
+				item[14] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1004/doomslayer_hellwalker_gold_torso_1004";
+				}
+				item[15] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1005/doomslayer_hellwalker_gold_torso_1005";
+				}
+				item[16] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1006/doomslayer_hellwalker_gold_acid_torso_1006";
+				}
+				item[22] = {
+					to = "models/customization/characters/doomslayer/hellwalker/1031/doomslayer_hellwalker_glass_bulb_1031";
+				}
+			}
+		}
+		bloodyFace1SkinData = {
+			cosmeticSkinFX = "cosmetic/hellwalker_slayer_cine";
+			cosmeticMaterialInfo = {
+				item[0] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1011/doomslayer_hellwalker_gold_arms_legs_1011";
+				}
+				item[1] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1012/doomslayer_hellwalker_gold_arms_legs_1012";
+				}
+				item[4] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1015/doomslayer_hellwalker_gold_arms_legs_1015";
+				}
+				item[5] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1016/doomslayer_hellwalker_gold_arms_legs_1016";
+				}
+				item[9] = {
+					to = "models/customization/characters/doomslayer/hellwalker/1031/doomslayer_hellwalker_glass_1031";
+				}
+				item[11] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1001/doomslayer_hellwalker_gold_torso_1001";
+				}
+				item[12] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1002/doomslayer_hellwalker_gold_torso_1002";
+				}
+				item[13] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1003/doomslayer_hellwalker_gold_torso_1003";
+				}
+				item[14] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1004/doomslayer_hellwalker_gold_torso_1004";
+				}
+				item[15] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1005/doomslayer_hellwalker_gold_torso_1005";
+				}
+				item[16] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1006/doomslayer_hellwalker_gold_torso_1006";
+				}
+				item[22] = {
+					to = "models/customization/characters/doomslayer/hellwalker/1031/doomslayer_hellwalker_glass_bulb_1031";
+				}
+			}
+		}
+		bloodyFace2SkinData = {
+			cosmeticSkinFX = "cosmetic/hellwalker_slayer_cine";
+			cosmeticMaterialInfo = {
+				item[0] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1011/doomslayer_hellwalker_gold_arms_legs_1011";
+				}
+				item[1] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1012/doomslayer_hellwalker_gold_arms_legs_1012";
+				}
+				item[4] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1015/doomslayer_hellwalker_gold_arms_legs_1015";
+				}
+				item[5] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1016/doomslayer_hellwalker_gold_arms_legs_1016";
+				}
+				item[9] = {
+					to = "models/customization/characters/doomslayer/hellwalker/1031/doomslayer_hellwalker_glass_1031";
+				}
+				item[11] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1001/doomslayer_hellwalker_gold_torso_1001";
+				}
+				item[12] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1002/doomslayer_hellwalker_gold_torso_1002";
+				}
+				item[13] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1003/doomslayer_hellwalker_gold_torso_1003";
+				}
+				item[14] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1004/doomslayer_hellwalker_gold_torso_1004";
+				}
+				item[15] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1005/doomslayer_hellwalker_gold_torso_1005";
+				}
+				item[16] = {
+					to = "models/customization/characters/doomslayer/hellwalker_gold/1006/doomslayer_hellwalker_gold_torso_1006";
+				}
+				item[22] = {
+					to = "models/customization/characters/doomslayer/hellwalker/1031/doomslayer_hellwalker_glass_bulb_1031";
+				}
+			}
+		}
+		stabbedTorsoSkinData = {
+			cosmeticSkinFX = "cosmetic/hellwalker_slayer_cine";
+		}
+		shieldSkinData = {
+			cosmeticSkinFX = "cosmetic/hellwalker_shield";
+			cosmeticMaterialInfo = {
+				num = 2;
+				item[0] = {
+					from = "art/weapons/shield/shield_a";
+					to = "models/customization/weapons/shield/hellwalker_gold/shield_a_hellwalker_gold";
+				}
+				item[1] = {
+					from = "art/weapons/shield/shield_d";
+					to = NULL;
+				}
+			}
+		}
+	}
+}

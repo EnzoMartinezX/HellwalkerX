@@ -1,0 +1,66 @@
+{
+	edit = {
+		localizations = {
+			"arabic" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+			"english" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+			"french" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+			"german" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+			"italian" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+			"japanese" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+			"korean" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+			"latin_spanish" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+			"polish" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+			"portuguese" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+			"russian" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+			"simplified_chinese" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+			"spanish" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+			"traditional_chinese" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+			"turkish" = {
+				num = 1;
+				item[0] = <%Hellwalker%>;
+			}
+		}
+	}
+}

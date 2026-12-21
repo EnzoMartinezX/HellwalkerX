@@ -1,0 +1,12 @@
+{
+	inherit = "3d_models/skins/slayer/slayer_skin_default";
+	edit = {
+		dialog = "system/cosmetics/character/slayer/skin_acquired_nightmare";
+		collectible = {
+			object = {
+				displayName = "collectibles/slayer_skins/slayer_skin_hellwalker";
+				warehouseItem = "character_skin/doomslayer/doomslayer_skin_hellwalker";
+			}
+		}
+	}
+}
