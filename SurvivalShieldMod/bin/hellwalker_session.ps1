@@ -99,6 +99,7 @@ $ExeCacheDir      = Join-Path $AppDataRoot 'exe-cache'
 $AtlanCacheDir    = Join-Path $AppDataRoot 'atlan-cache'
 $AtlanStagingDir  = Join-Path $AppDataRoot 'atlan-staging'
 $PurgaArtModDir   = Join-Path $AppDataRoot 'purga-art\HellwalkerPurgaArt'
+$SkipIntroArtDir  = Join-Path $AppDataRoot 'purga-art\HellwalkerSkipIntro'
 $SessionBakDir    = Join-Path $AppDataRoot 'session-backup'
 $ToolsDir         = Join-Path $AppDataRoot 'tools'
 $SessionStateFile = Join-Path $SessionBakDir 'session_active.json'
@@ -274,18 +275,22 @@ function Restore-Session {
     Write-Host '[hellwalker] Carpeta del juego restaurada a 100% vanilla.'
 }
 
-function Compute-ModsCacheKey([string]$VanillaSha, [string]$MetaSha, [string]$PkgSha) {
+function Compute-ModsCacheKey([string]$VanillaSha, [string]$MetaSha, [string]$PkgSha, [bool]$IncludeSkipIntro) {
     $sb = New-Object System.Text.StringBuilder
-    [void]$sb.AppendLine("staging=active_only_v2")
+    [void]$sb.AppendLine("staging=active_only_v3")
     [void]$sb.AppendLine("vanilla=$VanillaSha")
     [void]$sb.AppendLine("meta=$MetaSha")
     [void]$sb.AppendLine("pkg=$PkgSha")
+    [void]$sb.AppendLine("skip_intro=$IncludeSkipIntro")
     $allModDirs = New-Object System.Collections.Generic.List[System.IO.DirectoryInfo]
     foreach ($modDir in (Get-ActiveModDirectories)) {
         [void]$allModDirs.Add($modDir)
     }
     if (Test-Path -LiteralPath (Join-Path $PurgaArtModDir 'darkagesmod.txt')) {
         [void]$allModDirs.Add((Get-Item -LiteralPath $PurgaArtModDir))
+    }
+    if ($IncludeSkipIntro -and (Test-Path -LiteralPath (Join-Path $SkipIntroArtDir 'darkagesmod.txt'))) {
+        [void]$allModDirs.Add((Get-Item -LiteralPath $SkipIntroArtDir))
     }
     foreach ($modDir in $allModDirs) {
         $modPrefixLen = $modDir.FullName.TrimEnd('\').Length + 1
@@ -387,15 +392,22 @@ if ($LASTEXITCODE -ne 0) { throw "generate_mods_menu.ps1 fallo con codigo $LASTE
 powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $BinDir 'apply_intro_skip.ps1') -ModsDir $ModsDir
 if ($LASTEXITCODE -ne 0) { throw "apply_intro_skip.ps1 fallo con codigo $LASTEXITCODE" }
 
-# 3a) Generate local Purga electric-blue skull glow texture into AppData (never inside repo)
+# 3a) Generate local Purga art, skins, and dynamically patched UI decls into AppData (never inside repo)
 $purgaArtScript = Join-Path $BinDir 'generate_purga_art.py'
-if (Test-Path -LiteralPath $purgaArtScript) {
-    $purgaArgs = @($purgaArtScript, '--game-dir', $GameDir, '--tools-dir', $ToolsDir, '--out-dir', $PurgaArtModDir)
-    if ($ForceRebuild) { $purgaArgs += '--force' }
-    & python @purgaArgs
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "[hellwalker] ADVERTENCIA: generate_purga_art.py fallo con codigo $LASTEXITCODE"
-    }
+if (-not (Test-Path -LiteralPath $purgaArtScript)) {
+    throw "Falta '$purgaArtScript' (necesario para generar texturas locales y parches UI)."
+}
+$purgaArgs = @(
+    $purgaArtScript,
+    '--game-dir', $GameDir,
+    '--tools-dir', $ToolsDir,
+    '--out-dir', $PurgaArtModDir,
+    '--skip-intro-dir', $SkipIntroArtDir
+)
+if ($ForceRebuild) { $purgaArgs += '--force' }
+& python @purgaArgs
+if ($LASTEXITCODE -ne 0) {
+    throw "generate_purga_art.py fallo con codigo $LASTEXITCODE"
 }
 
 # 3b) Pre-launch validation of persisted user preferences vs disk state
@@ -451,7 +463,7 @@ Write-Host ("[hellwalker] Preferencias validadas: IntroSkip=" + $(if ($skipIntro
 # 4) Compute Atlan cache key (after generators updated Hellwalker decls)
 $metaSha = Get-FileSha256 $gameMeta
 $pkgSha  = Get-FileSha256 $gamePkg
-$cacheKey = Compute-ModsCacheKey $actualVanillaSha $metaSha $pkgSha
+$cacheKey = Compute-ModsCacheKey $actualVanillaSha $metaSha $pkgSha $skipIntroEnabled
 
 $cacheKeyFile = Join-Path $AtlanCacheDir 'cache_key.txt'
 $cacheModRes  = Join-Path $AtlanCacheDir 'common_mod.resources'
@@ -509,6 +521,9 @@ try {
             }
             if (Test-Path -LiteralPath (Join-Path $PurgaArtModDir 'darkagesmod.txt')) {
                 [void]$stageList.Add((Get-Item -LiteralPath $PurgaArtModDir))
+            }
+            if ($skipIntroEnabled -and (Test-Path -LiteralPath (Join-Path $SkipIntroArtDir 'darkagesmod.txt'))) {
+                [void]$stageList.Add((Get-Item -LiteralPath $SkipIntroArtDir))
             }
             foreach ($activeDir in $stageList) {
                 $stageLink = Join-Path $AtlanStagingDir $activeDir.Name

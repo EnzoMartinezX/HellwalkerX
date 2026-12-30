@@ -1,0 +1,66 @@
+{
+	edit = {
+		localizations = {
+			"arabic" = {
+				num = 1;
+				item[0] = <%المطهر الفائق (م)*%>;
+			}
+			"english" = {
+				num = 1;
+				item[0] = <%Ultra-Purgatory (M)*%>;
+			}
+			"french" = {
+				num = 1;
+				item[0] = <%Ultra-Purgatoire (M)*%>;
+			}
+			"german" = {
+				num = 1;
+				item[0] = <%Ultra-Fegefeuer (M)*%>;
+			}
+			"italian" = {
+				num = 1;
+				item[0] = <%Ultra-Purgatorio (M)*%>;
+			}
+			"japanese" = {
+				num = 1;
+				item[0] = <%ウルトラパーガトリー(M)*%>;
+			}
+			"korean" = {
+				num = 1;
+				item[0] = <%울트라 연옥(조정됨)*%>;
+			}
+			"latin_spanish" = {
+				num = 1;
+				item[0] = <%Ultrapurgatorio (M)*%>;
+			}
+			"polish" = {
+				num = 1;
+				item[0] = <%Ultra-Czyściec (M)*%>;
+			}
+			"portuguese" = {
+				num = 1;
+				item[0] = <%Ultrapurgatório (M)*%>;
+			}
+			"russian" = {
+				num = 1;
+				item[0] = <%Ультра-Чистилище (M)*%>;
+			}
+			"simplified_chinese" = {
+				num = 1;
+				item[0] = <%终极炼狱（改）*%>;
+			}
+			"spanish" = {
+				num = 1;
+				item[0] = <%Ultrapurgatorio (M)*%>;
+			}
+			"traditional_chinese" = {
+				num = 1;
+				item[0] = <%終極煉獄（改）*%>;
+			}
+			"turkish" = {
+				num = 1;
+				item[0] = <%Ultra Araf (D)*%>;
+			}
+		}
+	}
+}

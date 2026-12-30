@@ -3,7 +3,7 @@
 		localizations = {
 			"arabic" = {
 				num = 7;
-				item[0] = <%تجمع بين قوانين الكابوس الفائق (موت واحد ينهي الحملة) وكامل جحيم وضع التطهير. إكمال الحملة الأساسية يفتح مظهرَي Hellwalker وHellwalker Dorado.%>;
+				item[0] = <%تجمع بين قوانين الكابوس الفائق (موت واحد ينهي الحملة) وكامل جحيم وضع التطهير.%>;
 				item[2] = <%+ موت دائم: تنتهي الحملة إذا متّ%>;
 				item[3] = <%+ الأبطال والقادة والزعماء الفرعيون يظهرون بأزواج%>;
 				item[4] = <%+ موجات إضافية من الشياطين في الساحات%>;
@@ -11,7 +11,7 @@
 			}
 			"english" = {
 				num = 7;
-				item[0] = <%Combines Ultra-Nightmare permadeath rules (one death ends your run) with the full wrath of Purga: twin Champions, Leaders, Mini-Bosses, and extra waves. Completing the Base Campaign unlocks both Hellwalker and Golden Hellwalker Slayer skins.%>;
+				item[0] = <%Combines Ultra-Nightmare permadeath rules (one death ends your run) with the full wrath of Purga: twin Champions, Leaders, Mini-Bosses, and extra waves.%>;
 				item[2] = <%+ One death and the campaign ends%>;
 				item[3] = <%+ Champions, Leaders, and Mini-Bosses spawn in pairs%>;
 				item[4] = <%+ Extra demon waves across arenas%>;
@@ -19,7 +19,7 @@
 			}
 			"french" = {
 				num = 7;
-				item[0] = <%Combine la mort permanente d'Ultra-Cauchemar avec toute la fureur de Purge : jumeaux et vagues supplémentaires. Terminer la campagne de base débloque les apparences Hellwalker et Hellwalker Dorado.%>;
+				item[0] = <%Combine la mort permanente d'Ultra-Cauchemar avec toute la fureur de Purge : jumeaux et vagues supplémentaires.%>;
 				item[2] = <%+ Une mort et la campagne se termine%>;
 				item[3] = <%+ Champions, chefs et mini-boss en paires%>;
 				item[4] = <%+ Vagues supplémentaires de démons%>;
@@ -27,7 +27,7 @@
 			}
 			"german" = {
 				num = 7;
-				item[0] = <%Vereint Ultra-Albtraum-Permadeath mit der vollen Härte von Läuterung. Abschluss der Hauptkampagne schaltet Hellwalker & Hellwalker Dorado frei.%>;
+				item[0] = <%Vereint Ultra-Albtraum-Permadeath mit der vollen Härte von Läuterung.%>;
 				item[2] = <%+ Ein Tod beendet die Kampagne%>;
 				item[3] = <%+ Champions, Anführer und Mini-Bosse erscheinen paarweise%>;
 				item[4] = <%+ Zusätzliche Dämonenwellen in Arenen%>;
@@ -35,7 +35,7 @@
 			}
 			"italian" = {
 				num = 7;
-				item[0] = <%Unisce le regole di Ultra-Incubo (morte permanente) a tutta la furia della modalità Purga. Completando la campagna base ottieni Hellwalker e Hellwalker Dorado.%>;
+				item[0] = <%Unisce le regole di Ultra-Incubo (morte permanente) a tutta la furia della modalità Purga.%>;
 				item[2] = <%+ Una morte e la campagna finisce%>;
 				item[3] = <%+ Campioni, leader e mini-boss in coppia%>;
 				item[4] = <%+ Ondate extra di demoni nelle arene%>;
@@ -43,7 +43,7 @@
 			}
 			"japanese" = {
 				num = 7;
-				item[0] = <%ウルトラナイトメアの一発勝負とパージの双子ボス・追加ウェーブを融合。本編クリアで「Hellwalker」「Hellwalker Dorado」スキンを解放。%>;
+				item[0] = <%ウルトラナイトメアの一発勝負とパージの双子ボス・追加ウェーブを融合。%>;
 				item[2] = <%+ 1回の死亡でキャンペーン終了%>;
 				item[3] = <%+ チャンピオン・リーダー・中ボスが2体同時出現%>;
 				item[4] = <%+ 追加の悪魔ウェーブが出現%>;
@@ -51,7 +51,7 @@
 			}
 			"korean" = {
 				num = 7;
-				item[0] = <%울트라 악몽의 영구 사망 규칙과 숙청 모드의 쌍둥이 보스/추가 웨이브가 결합됩니다. 기본 캠페인 완료 시 Hellwalker 및 Hellwalker Dorado 스킨이 해금됩니다.%>;
+				item[0] = <%울트라 악몽의 영구 사망 규칙과 숙청 모드의 쌍둥이 보스/추가 웨이브가 결합됩니다.%>;
 				item[2] = <%+ 한 번 사망하면 캠페인 종료%>;
 				item[3] = <%+ 챔피언, 리더, 중간 보스 쌍으로 출현%>;
 				item[4] = <%+ 아레나 추가 악마 웨이브%>;
@@ -59,7 +59,7 @@
 			}
 			"latin_spanish" = {
 				num = 7;
-				item[0] = <%Combina las reglas de muerte permanente de Ultrapesadilla (si morís, se termina la partida) con todo el infierno de Purga: gemelos y tandas extra. Al completar la campaña base desbloqueás las skins Hellwalker y Hellwalker Dorado.%>;
+				item[0] = <%Combina las reglas de muerte permanente de Ultrapesadilla (si morís, se termina la partida) con todo el infierno de Purga: gemelos y tandas extra.%>;
 				item[2] = <%+ La campaña termina si mueres%>;
 				item[3] = <%+ Campeones, líderes y minijefes duplicados%>;
 				item[4] = <%+ Tandas extra de demonios en arenas%>;
@@ -67,7 +67,7 @@
 			}
 			"polish" = {
 				num = 7;
-				item[0] = <%Łączy permanentną śmierć z Ultra-Koszmaru z całym piekłem trybu Czystka. Ukończenie kampanii podstawowej odblokowuje skórki Hellwalker i Hellwalker Dorado.%>;
+				item[0] = <%Łączy permanentną śmierć z Ultra-Koszmaru z całym piekłem trybu Czystka.%>;
 				item[2] = <%+ Jedna śmierć kończy kampanię%>;
 				item[3] = <%+ Czempioni, przywódcy i minibossowie parami%>;
 				item[4] = <%+ Dodatkowe fale demonów na arenach%>;
@@ -75,15 +75,15 @@
 			}
 			"portuguese" = {
 				num = 7;
-				item[0] = <%Combina a morte permanente de Ultrapesadelo com todo o desafio do modo Purga: chefes gêmeos e ondas extras. Concluir a campanha base desbloqueia Hellwalker e Hellwalker Dorado.%>;
+				item[0] = <%Combina a morte permanente de Ultrapesadelo com todo o desafio do modo Purga: chefes gêmeos e ondas extras.%>;
 				item[2] = <%+ Morreu, a campanha termina%>;
 				item[3] = <%+ Campeões, líderes e minichefes em dobro%>;
 				item[4] = <%+ Ondas extras de demônios nas arenas%>;
-				item[5] = <%+ Recompensa (campanha base): skins Hellwalker e Dorado%>;
+				item[5] = <%+ Recompensa (campanha base): Hellwalker e Dorado%>;
 			}
 			"russian" = {
 				num = 7;
-				item[0] = <%Сочетает правила «Абсолютного кошмара» (одна жизнь) со всей яростью режима «Чистка». Прохождение основной кампании открывает облики Hellwalker и Hellwalker Dorado.%>;
+				item[0] = <%Сочетает правила «Абсолютного кошмара» (одна жизнь) со всей яростью режима «Чистка».%>;
 				item[2] = <%+ Одна смерть завершает кампанию%>;
 				item[3] = <%+ Чемпионы, лидеры и мини-боссы парами%>;
 				item[4] = <%+ Дополнительные волны демонов%>;
@@ -91,7 +91,7 @@
 			}
 			"simplified_chinese" = {
 				num = 7;
-				item[0] = <%融合终极噩梦的永久死亡规则与净化模式的双生首领及额外波次。通关主线战役即可解锁 Hellwalker 与 Hellwalker Dorado 皮肤。%>;
+				item[0] = <%融合终极噩梦的永久死亡规则与净化模式的双生首领及额外波次。%>;
 				item[2] = <%+ 死亡一次即结束战役%>;
 				item[3] = <%+ 冠军、领袖与小头目成双出现%>;
 				item[4] = <%+ 竞技场额外恶魔波次%>;
@@ -99,7 +99,7 @@
 			}
 			"spanish" = {
 				num = 7;
-				item[0] = <%Combina las reglas de muerte permanente de Ultrapesadilla (si mueres, se termina la partida) con todo el infierno de Purga: gemelos y oleadas extra. Al completar la campaña base desbloqueas las skins Hellwalker y Hellwalker Dorado.%>;
+				item[0] = <%Combina las reglas de muerte permanente de Ultrapesadilla (si mueres, se termina la partida) con todo el infierno de Purga: gemelos y oleadas extra.%>;
 				item[2] = <%+ La campaña termina si mueres%>;
 				item[3] = <%+ Campeones, líderes y minijefes duplicados%>;
 				item[4] = <%+ Oleadas extra de demonios en arenas%>;
@@ -107,7 +107,7 @@
 			}
 			"traditional_chinese" = {
 				num = 7;
-				item[0] = <%結合終極惡夢的永久死亡規則與淨化模式的雙生首領及額外波次。通關主線戰役即可解鎖 Hellwalker 與 Hellwalker Dorado 造型。%>;
+				item[0] = <%結合終極惡夢的永久死亡規則與淨化模式的雙生首領及額外波次。%>;
 				item[2] = <%+ 死亡一次即結束戰役%>;
 				item[3] = <%+ 冠軍、領袖與小頭目成雙出現%>;
 				item[4] = <%+ 競技場額外惡魔波次%>;
@@ -115,7 +115,7 @@
 			}
 			"turkish" = {
 				num = 7;
-				item[0] = <%Ultra Kâbus kalıcı ölüm kurallarını Arınma modunun tüm öfkesiyle birleştirir. Ana senaryoyu tamamlamak Hellwalker ve Hellwalker Dorado görünümlerini açar.%>;
+				item[0] = <%Ultra Kâbus kalıcı ölüm kurallarını Arınma modunun tüm öfkesiyle birleştirir.%>;
 				item[2] = <%+ Tek ölüm senaryoyu bitirir%>;
 				item[3] = <%+ Şampiyonlar, liderler ve ara boss'lar çift çıkar%>;
 				item[4] = <%+ Arenalarda ekstra iblis dalgaları%>;

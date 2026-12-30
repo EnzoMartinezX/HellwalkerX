@@ -3,63 +3,63 @@
 		localizations = {
 			"arabic" = {
 				num = 1;
-				item[0] = <%الحكم الأخير%>;
+				item[0] = <%المطهر الفائق%>;
 			}
 			"english" = {
 				num = 1;
-				item[0] = <%Final Judgment%>;
+				item[0] = <%Ultra-Purgatory%>;
 			}
 			"french" = {
 				num = 1;
-				item[0] = <%Jugement dernier%>;
+				item[0] = <%Ultra-Purgatoire%>;
 			}
 			"german" = {
 				num = 1;
-				item[0] = <%Jüngstes Gericht%>;
+				item[0] = <%Ultra-Fegefeuer%>;
 			}
 			"italian" = {
 				num = 1;
-				item[0] = <%Giudizio Finale%>;
+				item[0] = <%Ultra-Purgatorio%>;
 			}
 			"japanese" = {
 				num = 1;
-				item[0] = <%最後の審判%>;
+				item[0] = <%ウルトラパーガトリー%>;
 			}
 			"korean" = {
 				num = 1;
-				item[0] = <%최후의 심판%>;
+				item[0] = <%울트라 연옥%>;
 			}
 			"latin_spanish" = {
 				num = 1;
-				item[0] = <%Juicio Final%>;
+				item[0] = <%Ultrapurgatorio%>;
 			}
 			"polish" = {
 				num = 1;
-				item[0] = <%Sąd Ostateczny%>;
+				item[0] = <%Ultra-Czyściec%>;
 			}
 			"portuguese" = {
 				num = 1;
-				item[0] = <%Juízo Final%>;
+				item[0] = <%Ultrapurgatório%>;
 			}
 			"russian" = {
 				num = 1;
-				item[0] = <%Страшный суд%>;
+				item[0] = <%Ультра-Чистилище%>;
 			}
 			"simplified_chinese" = {
 				num = 1;
-				item[0] = <%末日审判%>;
+				item[0] = <%终极炼狱%>;
 			}
 			"spanish" = {
 				num = 1;
-				item[0] = <%Juicio Final%>;
+				item[0] = <%Ultrapurgatorio%>;
 			}
 			"traditional_chinese" = {
 				num = 1;
-				item[0] = <%末日審判%>;
+				item[0] = <%終極煉獄%>;
 			}
 			"turkish" = {
 				num = 1;
-				item[0] = <%Son Yargı%>;
+				item[0] = <%Ultra Araf%>;
 			}
 		}
 	}

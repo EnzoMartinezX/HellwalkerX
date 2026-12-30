@@ -453,8 +453,8 @@ HOOK_SPECS = [
     {
         "name": "fx_update_particle",
         "symbol": "idFXSingleAction_UpdateParticle",
-        "entry": 0x02C69A50,
-        "prologue": bytes.fromhex("488BC4554156"),
+        "entry": 0x02C75E20,
+        "prologue": bytes.fromhex("405553574155"),
         "slot": MYDATA_RVA + 0x188,
     },
     {
@@ -470,6 +470,63 @@ HOOK_SPECS = [
         "entry": 0x02C753E0,
         "prologue": bytes.fromhex("48895C2410"),
         "slot": MYDATA_RVA + 0x198,
+    },
+    {
+        "name": "fx_cb_get_time_group",
+        "symbol": "idEntityFxCallback_GetTimeGroup",
+        "entry": 0x01448250,
+        "prologue": bytes.fromhex("40534883EC20"),
+        "slot": MYDATA_RVA + 0x1A0,
+    },
+    {
+        "name": "is_in_photo_mode",
+        "symbol": "idMapInstanceLocal_IsInPhotoMode",
+        "entry": 0x00E0C0E0,
+        "prologue": bytes.fromhex("0FB68181145600"),
+        "slot": MYDATA_RVA + 0x1A8,
+    },
+    {
+        "name": "apply_equipped_skins",
+        "symbol": "idEquippedManager_ApplyEquippedSkins",
+        "entry": 0x015F37E0,
+        "prologue": bytes.fromhex("40555356488D6C24B9"),
+        "slot": MYDATA_RVA + 0x1B0,
+    },
+    {
+        "name": "apply_equipped_char_skin",
+        "symbol": "idEquippedManager_ApplyCharacterSkin",
+        "entry": 0x015F3F40,
+        "prologue": bytes.fromhex("48895C2408"),
+        "slot": MYDATA_RVA + 0x1B8,
+    },
+    {
+        "name": "wh_dtor",
+        "symbol": "idDeclWarehouseItem_Dtor",
+        "entry": 0x01CED8D0,
+        "prologue": bytes.fromhex("48895C2408"),
+        "slot": MYDATA_RVA + 0x1C0,
+    },
+    {
+        "name": "coll_scan",
+        "symbol": "idCollectibleMgr_ScanByWarehouseItem",
+        "entry": 0x01925080,
+        "prologue": bytes.fromhex("4885D20F8432030000"),
+        "rel32_je_target": 0x019253BB,
+        "slot": MYDATA_RVA + 0x1C8,
+    },
+    {
+        "name": "save_slot_upd",
+        "symbol": "idUIWidget_Button_Campaign_SaveSlot_Update",
+        "entry": 0x01E1D980,
+        "prologue": bytes.fromhex("48895C2418"),
+        "slot": MYDATA_RVA + 0x1D0,
+    },
+    {
+        "name": "diff_select_upd",
+        "symbol": "idUIWidget_Screen_Difficulty_Select_OnDifficultyUpdated",
+        "entry": 0x01F65610,
+        "prologue": bytes.fromhex("4883EC48488BC2"),
+        "slot": MYDATA_RVA + 0x1D8,
     },
 ]
 
@@ -674,17 +731,35 @@ def main(argv: list[str] | None = None) -> int:
                 f"{name}: prologue mismatch at 0x{entry_rva:08X}: {actual.hex()} != {prol.hex()}"
             )
 
-        tramp_size = len(prol) + 5
+        je_target = spec.get("rel32_je_target")
+        if je_target is not None:
+            # Prologue is: test rdx, rdx (3B) ; je rel32 (6B)
+            tramp_size = 3 + 6 + 5
+        else:
+            tramp_size = len(prol) + 5
         disp_rva = take_run(21)
         tramp_rva = take_run(tramp_size)
         check_pad(disp_rva, 21)
         check_pad(tramp_rva, tramp_size)
 
         data[entry_off : entry_off + 5] = b"\xE9" + rel32(entry_rva, disp_rva)
+        if len(prol) > 5:
+            data[entry_off + 5 : entry_off + len(prol)] = b"\x90" * (len(prol) - 5)
         disp_off = rva_to_off(secs, disp_rva)
         data[disp_off : disp_off + 21] = build_dispatcher(disp_rva, slot_rva, tramp_rva)
         tramp_off = rva_to_off(secs, tramp_rva)
-        data[tramp_off : tramp_off + tramp_size] = build_trampoline(tramp_rva, prol, entry_rva)
+        if je_target is not None:
+            tramp_bytes = (
+                prol[:3]
+                + b"\x0F\x84"
+                + struct.pack("<i", je_target - (tramp_rva + 9))
+                + b"\xE9"
+                + rel32(tramp_rva + 9, entry_rva + len(prol))
+            )
+            assert len(tramp_bytes) == tramp_size
+            data[tramp_off : tramp_off + tramp_size] = tramp_bytes
+        else:
+            data[tramp_off : tramp_off + tramp_size] = build_trampoline(tramp_rva, prol, entry_rva)
 
         manifest_hooks[name] = {
             "symbol": spec["symbol"],

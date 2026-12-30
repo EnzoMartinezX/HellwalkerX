@@ -1,9 +1,10 @@
-# Empaqueta una version lista para jugadores (GitHub Releases v2.0.0)
+# Empaqueta una version lista para jugadores (GitHub Releases v3.0.0)
 # con los binarios compilados (SurvivalShield.dll + SurvivalShieldLoader.exe),
-# los scripts, assets, docs, patch_u5.py y los mods base (Hellwalker + SkipIntro),
-# excluyendo native/build, archivos .pdb/.lib/.obj y mods de terceros.
+# los scripts, assets, docs, music/LEEME.txt, patch_u5.py y los mods base
+# (Hellwalker + SkipIntro), excluyendo native/build, archivos .pdb/.lib/.obj,
+# __pycache__, archivos de audio personales y mods de terceros.
 param(
-    [string]$Version = 'v2.0.0',
+    [string]$Version = 'v3.0.0',
     [string]$OutZip = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) "release\Hellwalker_${Version}_Release.zip")
 )
 
@@ -19,7 +20,8 @@ $requiredBins = @(
     (Join-Path $BinDir 'PlaySurvivalShield.bat'),
     (Join-Path $BinDir 'hellwalker_session.ps1'),
     (Join-Path $BinDir 'generate_mods_menu.ps1'),
-    (Join-Path $BinDir 'apply_intro_skip.ps1')
+    (Join-Path $BinDir 'apply_intro_skip.ps1'),
+    (Join-Path $BinDir 'generate_purga_art.py')
 )
 foreach ($req in $requiredBins) {
     if (-not (Test-Path -LiteralPath $req)) {
@@ -42,11 +44,19 @@ try {
             Copy-Item -LiteralPath $srcRoot -Destination (Join-Path $stageRoot $rootFile) -Force
         }
     }
-    foreach ($topFile in @('README.md', 'PlaySurvivalShield.bat')) {
+    foreach ($topFile in @('README.md', 'PlaySurvivalShield.bat', 'RocolaHellwalker.bat')) {
         $src = Join-Path $ModRoot $topFile
         if (Test-Path -LiteralPath $src) {
             Copy-Item -LiteralPath $src -Destination (Join-Path $stageMod $topFile) -Force
         }
+    }
+
+    # Copy music/LEEME.txt only (never bundle user audio files)
+    $stageMusic = Join-Path $stageMod 'music'
+    New-Item -ItemType Directory -Path $stageMusic -Force | Out-Null
+    $musicReadme = Join-Path $ModRoot 'music\LEEME.txt'
+    if (Test-Path -LiteralPath $musicReadme) {
+        Copy-Item -LiteralPath $musicReadme -Destination (Join-Path $stageMusic 'LEEME.txt') -Force
     }
 
     # Copy assets/ and docs/
@@ -57,14 +67,16 @@ try {
         }
     }
 
-    # Copy bin/ (excluding .lnk which is auto-generated per user machine)
+    # Copy bin/ (excluding .lnk and __pycache__)
     $stageBin = Join-Path $stageMod 'bin'
     New-Item -ItemType Directory -Path $stageBin -Force | Out-Null
-    Get-ChildItem -LiteralPath $BinDir -Force | Where-Object { $_.Extension -ne '.lnk' } | ForEach-Object {
+    Get-ChildItem -LiteralPath $BinDir -Force | Where-Object {
+        $_.Extension -ne '.lnk' -and $_.Name -ne '__pycache__'
+    } | ForEach-Object {
         Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $stageBin $_.Name) -Recurse -Force
     }
 
-    # Copy mods/Hellwalker and mods/SkipIntro
+    # Copy mods/Hellwalker and mods/SkipIntro (excluding dynamically generated modslist/menu decls)
     $stageMods = Join-Path $stageMod 'mods'
     New-Item -ItemType Directory -Path $stageMods -Force | Out-Null
     foreach ($modName in @('Hellwalker', 'SkipIntro')) {
@@ -73,6 +85,16 @@ try {
             Copy-Item -LiteralPath $srcMod -Destination (Join-Path $stageMods $modName) -Recurse -Force
         }
     }
+    $stageHw = Join-Path $stageMods 'Hellwalker'
+    foreach ($dynRel in @(
+        'decls\uiwidget\ui\screens\mainmenu_hellwalker_mods\mainmenu_hellwalker_mods.decl',
+        'decls\uiwidget\ui\screens\settings\settings_page_mods_library.decl'
+    )) {
+        $p = Join-Path $stageHw $dynRel
+        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force }
+    }
+    Get-ChildItem -LiteralPath $stageHw -Recurse -File -Filter 'modslist_*.decl' -ErrorAction SilentlyContinue |
+        Remove-Item -Force -ErrorAction SilentlyContinue
 
     # Copy native/tools/patch_u5.py (needed on first launch to build local .u5.mod cache)
     $stageTools = Join-Path $stageMod 'native\tools'

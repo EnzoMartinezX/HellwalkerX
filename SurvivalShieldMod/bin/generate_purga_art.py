@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""Local runtime generator for Hellwalker v4.0 'Purga' & 'Juicio Final' art + unlockable skins.
+"""Local runtime generator for Hellwalker v4.0 'Purga' & 'Juicio Final' art, skins, and UI decl patches.
 
-Keeps zero copyrighted game textures or binaries in the repository: reads ONLY the
-player's local Steam install of DOOM: The Dark Ages (base/common.resources,
-base/warehouse.resources, and base/*.streamdb) at launch time, synthesizes:
+Keeps zero copyrighted game textures, UI blocks, or binaries in the repository: reads ONLY
+the player's local install of DOOM: The Dark Ages (base/common*.resources in packagemapspec.json
+precedence order, base/warehouse.resources, and base/*.streamdb) at launch time, synthesizes:
   1) difficulty_purga_base.png / difficulty_purga_eyes.png (electric-blue Purga skull)
   2) difficulty_juicio_final_base.png / difficulty_juicio_final_eyes.png (half Purga blue /
      half Ultra-Nightmare red skull with electric-violet center fusion on the forehead eye)
   3) Hellwalker & Hellwalker Dorado Slayer + Shield Saw textures & virtual material2 decls
   4) Hellwalker-exclusive electric-blue fire particle decls (hellwalker_blue_fire_*.decl)
+  5) Dynamically patched UI decls (main_menu, mainmenu_extras, mainmenu_campaign_saveslots,
+     campaign_difficulty_presets_shape)
+     and toggleable SkipIntro logo decls (menu_bethesda_logo, menu_id_logo)
 
-Writes everything into the local virtual Atlan mod package under:
+Writes everything into local virtual Atlan mod packages under:
   %LOCALAPPDATA%\\DOOMTheDarkAges\\SurvivalShield\\purga-art\\HellwalkerPurgaArt\\
+  %LOCALAPPDATA%\\DOOMTheDarkAges\\SurvivalShield\\purga-art\\HellwalkerSkipIntro\\
 """
 
 import argparse
@@ -26,7 +30,7 @@ import shutil
 import struct
 import sys
 
-GENERATOR_VERSION = 10
+GENERATOR_VERSION = 13
 
 VANILLA_BASE_ASSET = "textures/ui/menus/difficulty_t5_v2_base.png$bc7$streamed$mtlkind=ui"
 VANILLA_EYES_ASSET = "textures/ui/menus/difficulty_t5_v2_eyes.png$bc7$streamed$mtlkind=ui"
@@ -1713,8 +1717,21 @@ def ensure_infinite_particle_looping(decl_text: str) -> str:
     return "".join(result)
 
 
-def build_lightweight_skin_fire_decl(limb_xs_blue: str, ember_rate: int, fire_rate: int, cyl_r: float, cyl_h: float, fire_size: float) -> str:
-    """Trim an electric-blue on_fire_limb_xs decl into an ultra-lightweight looping skin flame decl."""
+def build_lightweight_skin_fire_decl(
+    limb_xs_blue: str,
+    ember_rate: int,
+    fire_rate: int,
+    cyl_r: float,
+    cyl_h: float,
+    fire_size: float,
+    overbright: float = 8.0,
+    ember_size: float = 0.012,
+    gravity: float = -3.8,
+    est_bounds: float = 0.60,
+    fire_lifetime: float = 0.36,
+    stretch: float = 2.4,
+) -> str:
+    """Tune an electric-blue on_fire_limb_xs decl into a bold, tight-hugging skin flame decl."""
     out = ensure_infinite_particle_looping(limb_xs_blue)
     # Replace the two cpuSpawnRate blocks in order: stage 0 = embers, stage 1 = fire_emitter_space1
     rates = iter([ember_rate, fire_rate])
@@ -1730,7 +1747,7 @@ def build_lightweight_skin_fire_decl(limb_xs_blue: str, ember_rate: int, fire_ra
         repl_rate,
         out,
     )
-    # Compact cylinder distribution radius & height on both stages
+    # Tighten cylinder distribution radius & height on both stages to hug armor/rim
     out = re.sub(
         r"(size\[[01]\]\s*=\s*\{\s*\n[ \t]*baseValue\s*=\s*)[0-9eE.+\-]+(\s*;)",
         rf"\g<1>{cyl_r}\g<2>",
@@ -1741,22 +1758,91 @@ def build_lightweight_skin_fire_decl(limb_xs_blue: str, ember_rate: int, fire_ra
         rf"\g<1>{cyl_h}\g<2>",
         out,
     )
-    # Adjust stage 1 fire sprite size (stage 0 ember size is 0.007; stage 1 fire size is 0.15)
+    # Slightly longer flame lifetime for fuller continuous tongues
+    out = re.sub(
+        r"(lifeTime\s*=\s*\{\s*\n[ \t]*baseValue\s*=\s*)0\.3[0-9]*(\s*;)",
+        rf"\g<1>{fire_lifetime}\g<2>",
+        out,
+    )
+    # Adjust stage 0 ember size (0.007) and stage 1 fire sprite size (0.15)
+    out = re.sub(
+        r"(size\s*=\s*\{\s*\n[ \t]*baseValue\s*=\s*)0\.007[0-9]*(\s*;)",
+        rf"\g<1>{ember_size}\g<2>",
+        out,
+    )
     out = re.sub(
         r"(size\s*=\s*\{\s*\n[ \t]*baseValue\s*=\s*)0\.15[0-9]*(\s*;)",
         rf"\g<1>{fire_size}\g<2>",
         out,
     )
+    # Boost flame brightness (linear ramp initialValue 2 -> overbright)
+    out = re.sub(
+        r"(overbright\s*=\s*\{\s*\n[ \t]*modifiers\s*=\s*\{\s*\n[ \t]*num\s*=\s*1\s*;\s*\n[ \t]*item\[0\]\s*=\s*\{\s*\n[ \t]*className\s*=\s*\"idParticleScalarModifierLinearRamp\"\s*;\s*\n[ \t]*object\s*=\s*\{\s*\n[ \t]*initialValue\s*=\s*)[0-9eE.+\-]+(\s*;)",
+        rf"\g<1>{overbright}\g<2>",
+        out,
+    )
+    # Tune flame gravity (negative = rises upward; gentler on shield rim ring)
+    out = re.sub(
+        r"(gravity\s*=\s*\{\s*\n[ \t]*gravity\s*=\s*)-3(\s*;)",
+        rf"\g<1>{gravity}\g<2>",
+        out,
+    )
+    # Stretch flame tongues along velocity
+    out = re.sub(
+        r"(stretch\s*=\s*\{\s*\n[ \t]*baseValue\s*=\s*)2(\s*;)",
+        rf"\g<1>{stretch}\g<2>",
+        out,
+    )
+    # Keep estSpawnbounds large enough so flames never frustum-cull up close or on shield rim
+    out = re.sub(
+        r"(estSpawnbounds\s*=\s*\{\s*\n[ \t]*b\s*=\s*\{\s*\n[ \t]*b\[0\]\s*=\s*\{\s*\n[ \t]*x\s*=\s*)-0\.3[0-9]*(\s*;\s*\n[ \t]*y\s*=\s*)-0\.3[0-9]*(\s*;\s*\n[ \t]*z\s*=\s*)-0\.3[0-9]*(\s*;\s*\n[ \t]*\}\s*\n[ \t]*b\[1\]\s*=\s*\{\s*\n[ \t]*x\s*=\s*)0\.3[0-9]*(\s*;\s*\n[ \t]*y\s*=\s*)0\.3[0-9]*(\s*;\s*\n[ \t]*z\s*=\s*)0\.3[0-9]*(\s*;)",
+        rf"\g<1>{-est_bounds}\g<2>{-est_bounds}\g<3>{-est_bounds}\g<4>{est_bounds}\g<5>{est_bounds}\g<6>{est_bounds}\g<7>",
+        out,
+    )
+    # Keep near-fade fully disabled so flames stay crisp in 3D Skin Viewer & 1P
+    out = re.sub(r"\bnearFadeBeginDistance\s*=\s*[0-9eE.+\-]+\s*;", "nearFadeBeginDistance = 0;", out)
+    out = re.sub(r"\bnearFadeEndDistance\s*=\s*[0-9eE.+\-]+\s*;", "nearFadeEndDistance = 0;", out)
     return out
 
 
 def build_blue_arcs_decl(bfg_arcs_src: str) -> str:
-    """Clone & recolor vanilla character/generic/bfg_arcs_s.decl into ultra-light infinite electric cyan-blue arcs."""
+    """Clone & recolor vanilla character/generic/bfg_arcs_s.decl into crisp, tight-hugging electric cyan-blue arcs."""
     out = bfg_arcs_src
     # Match looping emission duration to FX duration=7000ms
     out = re.sub(r"\bmaxSystemDuration\s*=\s*\d+\s*;", "maxSystemDuration = 7560;", out)
     # Keep arcs visible up close in 1P & 3D Skin Viewer
     out = re.sub(r"\bnearFadeBeginDistance\s*=\s*[0-9eE.+\-]+\s*;", "nearFadeBeginDistance = 0;", out)
+
+    # Boost arc spawn rates so crackling bolts are consistently visible (stage 0: radial, stage 1: orb)
+    arc_rates = iter([10, 14])
+
+    def repl_arc_rate(m: re.Match) -> str:
+        val = next(arc_rates, None)
+        if val is None:
+            return m.group(0)
+        return f"{m.group(1)}{val}{m.group(2)}"
+
+    out = re.sub(
+        r"(cpuSpawnRate\s*=\s*\{\s*\n[ \t]*baseValue\s*=\s*)[0-9eE.+\-]+(\s*;)",
+        repl_arc_rate,
+        out,
+    )
+    # Larger arcs (0.10 -> 0.22) hugging the armor/shield tightly (box 0.30/0.5/0.5 -> 0.12/0.20/0.20)
+    out = re.sub(
+        r"(size\s*=\s*\{\s*\n[ \t]*baseValue\s*=\s*)0\.1[0-9]*(\s*;)",
+        r"\g<1>0.22\g<2>",
+        out,
+    )
+    out = re.sub(
+        r"(size\[0\]\s*=\s*\{\s*\n[ \t]*baseValue\s*=\s*)0\.3[0-9]*(\s*;)",
+        r"\g<1>0.12\g<2>",
+        out,
+    )
+    out = re.sub(
+        r"(size\[[12]\]\s*=\s*\{\s*\n[ \t]*baseValue\s*=\s*)0\.5(\s*;)",
+        r"\g<1>0.20\g<2>",
+        out,
+    )
 
     # Ensure every systemProperties has cycles = 0, emissionTime = 7, emitter space, and emissive = 1
     def patch_arc_sys(m: re.Match) -> str:
@@ -1795,7 +1881,7 @@ def build_blue_arcs_decl(bfg_arcs_src: str) -> str:
     result.append(out[pos:])
     out = "".join(result)
 
-    # Inject electric cyan-blue initialColor inside each stage's color = { overbright = ... } block
+    # Inject bright electric cyan-blue initialColor inside each stage's color = { overbright = ... } block
     def inject_arc_color(m: re.Match) -> str:
         ind = m.group(1)
         inner = ind + "\t"
@@ -1805,13 +1891,13 @@ def build_blue_arcs_decl(bfg_arcs_src: str) -> str:
             f"{ind}color = {{\n"
             f"{inner}color = {{\n"
             f"{c_ind}initialColor = {{\n"
-            f"{v_ind}r = 0.10;\n"
-            f"{v_ind}g = 0.78;\n"
+            f"{v_ind}r = 0.14;\n"
+            f"{v_ind}g = 0.80;\n"
             f"{v_ind}b = 1;\n"
             f"{c_ind}}}\n"
             f"{inner}}}\n"
             f"{inner}overbright = {{\n"
-            f"{c_ind}baseValue = 4;\n"
+            f"{c_ind}baseValue = 8;\n"
             f"{inner}}}"
         )
 
@@ -1823,23 +1909,473 @@ def build_blue_arcs_decl(bfg_arcs_src: str) -> str:
     return out
 
 
-def generate_blue_fire_decls(base_dir: str, out_mod_dir: str, oo2) -> int:
+def discover_common_resource_archives(base_dir: str) -> list[str]:
+    """Return vanilla common*.resources filenames ordered by engine precedence (highest first).
+
+    Reads base/packagemapspec.json (map 'common' -> mapFileRefs, then files list) so Update 5+
+    where common_patch1.resources overrides common_patch2.resources is always respected, while
+    strictly ignoring any modarchives/ or *_mod.resources entries.
+    """
+    vanilla_re = re.compile(r"^common(?:_patch\d+)?\.resources$", re.IGNORECASE)
+    ordered: list[str] = []
+    seen: set[str] = set()
+
+    def add_if_valid(name: str):
+        norm = name.replace("\\", "/")
+        if "/" in norm:
+            return
+        if not vanilla_re.match(norm):
+            return
+        key = norm.lower()
+        if key in seen:
+            return
+        if os.path.isfile(os.path.join(base_dir, norm)):
+            seen.add(key)
+            ordered.append(norm)
+
+    spec_path = os.path.join(base_dir, "packagemapspec.json")
+    if os.path.isfile(spec_path):
+        try:
+            with open(spec_path, "r", encoding="utf-8", errors="replace") as f:
+                spec = json.load(f)
+            files = [e.get("name", "") for e in spec.get("files", []) if isinstance(e, dict)]
+            maps = spec.get("maps", [])
+            common_idx = next(
+                (i for i, m in enumerate(maps) if isinstance(m, dict) and m.get("name") == "common"),
+                None,
+            )
+            if common_idx is not None:
+                for ref in spec.get("mapFileRefs", []):
+                    if isinstance(ref, dict) and ref.get("map") == common_idx:
+                        fi = ref.get("file")
+                        if isinstance(fi, int) and 0 <= fi < len(files):
+                            add_if_valid(files[fi])
+            for fname in files:
+                add_if_valid(fname)
+        except Exception:
+            pass
+
+    # Disk fallback for any remaining vanilla common*.resources (newest patch first, common.resources last)
+    disk_patches: list[tuple[float, str]] = []
+    has_base_common = False
+    try:
+        for fname in os.listdir(base_dir):
+            if not vanilla_re.match(fname):
+                continue
+            if fname.lower() == "common.resources":
+                has_base_common = True
+                continue
+            full = os.path.join(base_dir, fname)
+            if os.path.isfile(full):
+                disk_patches.append((os.path.getmtime(full), fname))
+    except OSError:
+        pass
+    disk_patches.sort(key=lambda item: (-item[0], item[1].lower()))
+    for _mt, fname in disk_patches:
+        add_if_valid(fname)
+    if has_base_common:
+        add_if_valid("common.resources")
+    return ordered
+
+
+def extract_latest_vanilla_texts(
+    base_dir: str,
+    archives: list[str],
+    asset_paths: set[str],
+    oo2,
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Extract UTF-8 text decls from the highest-precedence vanilla archive containing each path."""
+    texts: dict[str, str] = {}
+    sources: dict[str, str] = {}
+    for res_name in archives:
+        remaining = {p for p in asset_paths if p not in texts}
+        if not remaining:
+            break
+        rp = os.path.join(base_dir, res_name)
+        if not os.path.isfile(rp):
+            continue
+        fetched = read_vanilla_bims(rp, remaining, oo2)
+        for asset_path, raw_bytes in fetched.items():
+            texts[asset_path] = raw_bytes.decode("utf-8", "replace").replace("\r\n", "\n")
+            sources[asset_path] = res_name
+    return texts, sources
+
+
+def _find_matching_brace(text: str, open_idx: int) -> int:
+    """Return index of matching '}' for text[open_idx] == '{', respecting strings and <%...%>."""
+    if open_idx < 0 or open_idx >= len(text) or text[open_idx] != "{":
+        raise ValueError("Expected '{' at open_idx")
+    depth = 0
+    i = open_idx
+    n = len(text)
+    in_str = False
+    while i < n:
+        ch = text[i]
+        if in_str:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+            i += 1
+            continue
+        if ch == '"':
+            in_str = True
+            i += 1
+            continue
+        if ch == "<" and i + 1 < n and text[i + 1] == "%":
+            end_tok = text.find("%>", i + 2)
+            if end_tok == -1:
+                raise ValueError("Unterminated <%...%> literal")
+            i = end_tok + 2
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    raise ValueError("Unbalanced '{' in decl text")
+
+
+def _assert_balanced_braces(text: str, label: str):
+    opens = text.count("{")
+    closes = text.count("}")
+    if opens != closes or opens == 0:
+        raise RuntimeError(f"{label}: unbalanced braces ({opens} open vs {closes} close)")
+
+
+def patch_main_menu_decl(vanilla_text: str) -> str:
+    """Inject Hellwalker's 3 custom screens into titanScreens = { ... } in alphabetical order."""
+    m = re.search(r"([ \t]*)titanScreens\s*=\s*\{", vanilla_text)
+    if not m:
+        raise RuntimeError("main_menu.decl: titanScreens block not found")
+    open_idx = m.end() - 1
+    close_idx = _find_matching_brace(vanilla_text, open_idx)
+    block = vanilla_text[open_idx + 1:close_idx]
+
+    entry_indent = m.group(1) + "\t"
+    indent_m = re.search(r"^([ \t]*)\"[^\"]+\"\s*=", block, re.M)
+    if indent_m:
+        entry_indent = indent_m.group(1)
+
+    lines = block.splitlines(keepends=True)
+    additions = [
+        ("campaign_difficulty_purga", "main_menu/campaign_difficulty_purga"),
+        ("campaign_saveslots_extra", "main_menu/campaign_saveslots_extra"),
+        ("hellwalker_mods", "main_menu/hellwalker_mods"),
+    ]
+    entry_re = re.compile(r'^[ \t]*"([^"]+)"\s*=')
+    for key, target in additions:
+        if any((em := entry_re.match(ln)) and em.group(1) == key for ln in lines):
+            continue
+        new_line = f'{entry_indent}"{key}" = "{target}";\n'
+        insert_at = len(lines)
+        for idx, ln in enumerate(lines):
+            em = entry_re.match(ln)
+            if em and em.group(1) > key:
+                insert_at = idx
+                break
+        else:
+            # Insert before trailing indentation-only line preceding '}'
+            if lines and lines[-1].strip() == "":
+                insert_at = len(lines) - 1
+        lines.insert(insert_at, new_line)
+
+    out = vanilla_text[:open_idx + 1] + "".join(lines) + vanilla_text[close_idx:]
+    _assert_balanced_braces(out, "main_menu.decl")
+    for key, target in additions:
+        if f'"{key}" = "{target}";' not in out:
+            raise RuntimeError(f"main_menu.decl: failed to inject {key}")
+    return out
+
+
+def patch_mainmenu_extras_decl(vanilla_text: str) -> str:
+    """Append Mods and Rocola buttons to navItems = { ... } in mainmenu_extras.decl."""
+    m = re.search(r"([ \t]*)navItems\s*=\s*\{", vanilla_text)
+    if not m:
+        raise RuntimeError("mainmenu_extras.decl: navItems block not found")
+    open_idx = m.end() - 1
+    close_idx = _find_matching_brace(vanilla_text, open_idx)
+    block = vanilla_text[open_idx + 1:close_idx]
+
+    num_m = re.search(r"^([ \t]*)num\s*=\s*(\d+)\s*;", block, re.M)
+    if not num_m:
+        raise RuntimeError("mainmenu_extras.decl: navItems num not found")
+    ind = num_m.group(1)
+    cur_num = int(num_m.group(2))
+    existing_indices = [int(x) for x in re.findall(r"^[ \t]*item\[(\d+)\]\s*=", block, re.M)]
+    next_idx = max([cur_num] + [i + 1 for i in existing_indices])
+
+    appended: list[str] = []
+    if '"ui/mainmenu/mods_title"' not in block:
+        appended.append(
+            f"{ind}item[{next_idx}] = {{\n"
+            f"{ind}\tnavItem = {{\n"
+            f'{ind}\t\twidget = "ui/elements/button_common";\n'
+            f"{ind}\t\tmodel = {{\n"
+            f'{ind}\t\t\tclassName = "idUIWidgetModel_Button";\n'
+            f"{ind}\t\t\tobject = {{\n"
+            f'{ind}\t\t\t\tlabel = "ui/mainmenu/mods_title";\n'
+            f"{ind}\t\t\t\tpressCommand = {{\n"
+            f"{ind}\t\t\t\t\tcommand = {{\n"
+            f'{ind}\t\t\t\t\t\tclassName = "idUICommand_GoToScreen";\n'
+            f"{ind}\t\t\t\t\t\tobject = {{\n"
+            f'{ind}\t\t\t\t\t\t\tscreen = "hellwalker_mods";\n'
+            f"{ind}\t\t\t\t\t\t}}\n"
+            f"{ind}\t\t\t\t\t}}\n"
+            f"{ind}\t\t\t\t}}\n"
+            f"{ind}\t\t\t}}\n"
+            f"{ind}\t\t}}\n"
+            f"{ind}\t}}\n"
+            f"{ind}}}\n"
+        )
+        next_idx += 1
+
+    if '"ui/mainmenu/rocola_title"' not in block:
+        appended.append(
+            f"{ind}item[{next_idx}] = {{\n"
+            f"{ind}\tnavItem = {{\n"
+            f'{ind}\t\twidget = "ui/elements/button_common";\n'
+            f"{ind}\t\tmodel = {{\n"
+            f'{ind}\t\t\tclassName = "idUIWidgetModel_Button";\n'
+            f"{ind}\t\t\tobject = {{\n"
+            f'{ind}\t\t\t\tlabel = "ui/mainmenu/rocola_title";\n'
+            f"{ind}\t\t\t\tpressCommand = {{\n"
+            f"{ind}\t\t\t\t\tcommand = {{\n"
+            f'{ind}\t\t\t\t\t\tclassName = "idUICommand_CampaignSetDifficulty";\n'
+            f"{ind}\t\t\t\t\t\tobject = {{\n"
+            f'{ind}\t\t\t\t\t\t\tdifficulty = "DIFFICULTY_NONE";\n'
+            f"{ind}\t\t\t\t\t\t}}\n"
+            f"{ind}\t\t\t\t\t}}\n"
+            f"{ind}\t\t\t\t}}\n"
+            f"{ind}\t\t\t}}\n"
+            f"{ind}\t\t}}\n"
+            f"{ind}\t}}\n"
+            f"{ind}}}\n"
+        )
+        next_idx += 1
+
+    if appended:
+        patched_block = block[:num_m.start()] + f"{ind}num = {next_idx};" + block[num_m.end():]
+        last_nl = patched_block.rfind("\n")
+        if last_nl != -1:
+            patched_block = patched_block[:last_nl + 1] + "".join(appended) + patched_block[last_nl + 1:]
+        else:
+            patched_block = patched_block + "\n" + "".join(appended)
+    else:
+        patched_block = block
+
+    out = vanilla_text[:open_idx + 1] + patched_block + vanilla_text[close_idx:]
+    _assert_balanced_braces(out, "mainmenu_extras.decl")
+    if '"ui/mainmenu/mods_title"' not in out or '"ui/mainmenu/rocola_title"' not in out:
+        raise RuntimeError("mainmenu_extras.decl: failed to inject Extras navItems")
+    return out
+
+
+def patch_campaign_saveslots_decl(vanilla_text: str) -> str:
+    """Inject UI_EVENT_MENU_ACTION_2 command & descriptor for extra campaign save slots (4-6)."""
+    out = vanilla_text
+
+    # 1) eventCommands -> UI_EVENT_MENU_ACTION_2
+    cmd_m = re.search(r"^([ \t]*)eventCommands\s*=\s*\{", out, re.M)
+    if cmd_m:
+        cmd_open = cmd_m.end() - 1
+        cmd_close = _find_matching_brace(out, cmd_open)
+        cmd_block = out[cmd_open + 1:cmd_close]
+        if '"UI_EVENT_MENU_ACTION_2"' not in cmd_block:
+            ind = cmd_m.group(1)
+            entry = (
+                f'\n{ind}\t"UI_EVENT_MENU_ACTION_2" = {{\n'
+                f"{ind}\t\tcommand = {{\n"
+                f'{ind}\t\t\tclassName = "idUICommand_GoToScreen";\n'
+                f"{ind}\t\t\tobject = {{\n"
+                f'{ind}\t\t\t\tscreen = "campaign_saveslots_extra";\n'
+                f'{ind}\t\t\t\ttransitionType = "MENU_TRANSITION_LATERAL";\n'
+                f"{ind}\t\t\t}}\n"
+                f"{ind}\t\t}}\n"
+                f"{ind}\t}}"
+            )
+            out = out[:cmd_open + 1] + entry + out[cmd_open + 1:]
+    else:
+        desc_anchor = re.search(r"^([ \t]*)eventDescriptors\s*=\s*\{", out, re.M)
+        if not desc_anchor:
+            raise RuntimeError("mainmenu_campaign_saveslots.decl: eventDescriptors block not found")
+        ind = desc_anchor.group(1)
+        cmd_block_txt = (
+            f"{ind}eventCommands = {{\n"
+            f'{ind}\t"UI_EVENT_MENU_ACTION_2" = {{\n'
+            f"{ind}\t\tcommand = {{\n"
+            f'{ind}\t\t\tclassName = "idUICommand_GoToScreen";\n'
+            f"{ind}\t\t\tobject = {{\n"
+            f'{ind}\t\t\t\tscreen = "campaign_saveslots_extra";\n'
+            f'{ind}\t\t\t\ttransitionType = "MENU_TRANSITION_LATERAL";\n'
+            f"{ind}\t\t\t}}\n"
+            f"{ind}\t\t}}\n"
+            f"{ind}\t}}\n"
+            f"{ind}}}\n"
+        )
+        out = out[:desc_anchor.start()] + cmd_block_txt + out[desc_anchor.start():]
+
+    # 2) eventDescriptors -> UI_EVENT_MENU_ACTION_2
+    desc_m = re.search(r"^([ \t]*)eventDescriptors\s*=\s*\{", out, re.M)
+    if not desc_m:
+        raise RuntimeError("mainmenu_campaign_saveslots.decl: eventDescriptors block not found")
+    desc_open = desc_m.end() - 1
+    desc_close = _find_matching_brace(out, desc_open)
+    desc_block = out[desc_open + 1:desc_close]
+    if '"UI_EVENT_MENU_ACTION_2"' not in desc_block:
+        ind = desc_m.group(1)
+        desc_entry = (
+            f'\n{ind}\t"UI_EVENT_MENU_ACTION_2" = {{\n'
+            f'{ind}\t\tevent = "UI_EVENT_MENU_ACTION_2";\n'
+            f'{ind}\t\tdisplayName = "ui/mainmenu/campaign_extra_slots_tab";\n'
+            f"{ind}\t\tpriority = 299;\n"
+            f"{ind}\t}}"
+        )
+        out = out[:desc_open + 1] + desc_entry + out[desc_open + 1:]
+
+    _assert_balanced_braces(out, "mainmenu_campaign_saveslots.decl")
+    if '"campaign_saveslots_extra"' not in out or '"ui/mainmenu/campaign_extra_slots_tab"' not in out:
+        raise RuntimeError("mainmenu_campaign_saveslots.decl: failed to inject extra slots event")
+    return out
+
+
+def patch_campaign_difficulty_presets_shape_decl(vanilla_text: str) -> str:
+    """Redirect campaign_difficulty_presets_shape rootWidget to our vanilla+Purga tabbed wrapper."""
+    pattern = r'(\brootWidget\s*=\s*")ui/screens/mainmenu_campaign_difficulty/mainmenu_campaign_difficulty_presets("\s*;)'
+    out, n = re.subn(
+        pattern,
+        r'\g<1>ui/screens/mainmenu_campaign_difficulty/mainmenu_campaign_difficulty_presets_vanilla\g<2>',
+        vanilla_text,
+    )
+    if n == 0:
+        raise RuntimeError("campaign_difficulty_presets_shape.decl: vanilla rootWidget not found")
+    _assert_balanced_braces(out, "campaign_difficulty_presets_shape.decl")
+    return out
+
+
+def patch_intro_logo_decl(vanilla_text: str, label: str) -> str:
+    """Patch a startup logo fixed-time screen decl to skip directly to start/legal."""
+    out = vanilla_text
+    replacements = [
+        (r"(\bduration\s*=\s*)[0-9eE.+\-]+(\s*;)", r"\g<1>1\g<2>", True),
+        (r'(\bfirstLaunchTargetScreen\s*=\s*")[^"]*("\s*;)', r'\g<1>auto_save_info\g<2>', True),
+        (r'(\btosServiceTarr?getScreen\s*=\s*")[^"]*("\s*;)', r'\g<1>legal\g<2>', True),
+        (r'(\bgeneralLaunchTargetScreen\s*=\s*")[^"]*("\s*;)', r'\g<1>start\g<2>', True),
+        (r'(\bnonLaunchTarget\s*=\s*")[^"]*("\s*;)', r'\g<1>start\g<2>', True),
+    ]
+    for pattern, repl, required in replacements:
+        out, n = re.subn(pattern, repl, out)
+        if required and n == 0:
+            raise RuntimeError(f"{label}: expected field matching {pattern} not found")
+    _assert_balanced_braces(out, label)
+    return out
+
+
+def generate_patched_ui_decls(
+    base_dir: str,
+    archives: list[str],
+    out_mod_dir: str,
+    skip_intro_out_dir: str,
+    oo2,
+) -> tuple[int, int]:
+    """Dynamically extract & patch the 5 vanilla-overriding UI decls locally from the player's install.
+
+    Writes 3 always-active UI patches into HellwalkerPurgaArt/decls/ and 2 toggleable SkipIntro
+    patches into HellwalkerSkipIntro/decls/ (with its own darkagesmod.txt, loadPriority = 2).
+    """
+    ui_specs = [
+        (
+            "generated/decls/menu/main_menu.decl",
+            os.path.join("decls", "menu", "main_menu.decl"),
+            patch_main_menu_decl,
+        ),
+        (
+            "generated/decls/uiwidget/ui/screens/mainmenu_extras/mainmenu_extras.decl",
+            os.path.join("decls", "uiwidget", "ui", "screens", "mainmenu_extras", "mainmenu_extras.decl"),
+            patch_mainmenu_extras_decl,
+        ),
+        (
+            "generated/decls/uiwidget/screens/mainmenu_campaign_saveslots/mainmenu_campaign_saveslots.decl",
+            os.path.join("decls", "uiwidget", "screens", "mainmenu_campaign_saveslots", "mainmenu_campaign_saveslots.decl"),
+            patch_campaign_saveslots_decl,
+        ),
+        (
+            "generated/decls/menuelement/main_menu/campaign_difficulty_presets_shape.decl",
+            os.path.join("decls", "menuelement", "main_menu", "campaign_difficulty_presets_shape.decl"),
+            patch_campaign_difficulty_presets_shape_decl,
+        ),
+    ]
+    skip_specs = [
+        (
+            "generated/decls/uiwidget/ui/screens/menu_bethesda_logo.decl",
+            os.path.join("decls", "uiwidget", "ui", "screens", "menu_bethesda_logo.decl"),
+            "menu_bethesda_logo.decl",
+        ),
+        (
+            "generated/decls/uiwidget/ui/screens/menu_id_logo.decl",
+            os.path.join("decls", "uiwidget", "ui", "screens", "menu_id_logo.decl"),
+            "menu_id_logo.decl",
+        ),
+    ]
+
+    all_assets = {spec[0] for spec in ui_specs} | {spec[0] for spec in skip_specs}
+    vanilla_texts, _sources = extract_latest_vanilla_texts(base_dir, archives, all_assets, oo2)
+
+    ui_written = 0
+    for asset_path, rel_out, patch_fn in ui_specs:
+        src = vanilla_texts.get(asset_path)
+        if src is None:
+            raise RuntimeError(f"Vanilla UI decl not found in {archives}: {asset_path}")
+        patched = patch_fn(src)
+        dest = os.path.join(out_mod_dir, rel_out)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, "w", encoding="utf-8", newline="\n") as f:
+            f.write(patched)
+        ui_written += 1
+
+    skip_written = 0
+    os.makedirs(skip_intro_out_dir, exist_ok=True)
+    for asset_path, rel_out, label in skip_specs:
+        src = vanilla_texts.get(asset_path)
+        if src is None:
+            raise RuntimeError(f"Vanilla intro logo decl not found in {archives}: {asset_path}")
+        patched = patch_intro_logo_decl(src, label)
+        dest = os.path.join(skip_intro_out_dir, rel_out)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with open(dest, "w", encoding="utf-8", newline="\n") as f:
+            f.write(patched)
+        skip_written += 1
+
+    skip_manifest = (
+        "modinfo = {\n"
+        '    name = "HellwalkerSkipIntro"\n'
+        '    game = "Doom The Dark Ages"\n'
+        '    author = "HellwalkerX"\n'
+        '    description = "Locally patched startup logo skip decls (active when SkipIntro is enabled)"\n'
+        '    version = "4.0"\n'
+        "    loadPriority = 2\n"
+        "    requiredVersion = 1\n"
+        "}\n"
+    )
+    with open(os.path.join(skip_intro_out_dir, "darkagesmod.txt"), "w", encoding="ascii", newline="\n") as f:
+        f.write(skip_manifest)
+
+    return ui_written, skip_written
+
+
+def generate_blue_fire_decls(base_dir: str, archives: list[str], out_mod_dir: str, oo2) -> int:
     wanted = {
         f"generated/decls/particle/character/generic/{stem}.decl": stem
         for stem in BLUE_FIRE_STEMS
     }
     wanted["generated/decls/particle/character/generic/bfg_arcs_s.decl"] = "bfg_arcs_s"
-    raw_by_stem: dict[str, str] = {}
-    for res_name in ("common_patch2.resources", "common_patch1.resources", "common.resources"):
-        rp = os.path.join(base_dir, res_name)
-        if not os.path.isfile(rp):
-            continue
-        remaining = {k for k, stem in wanted.items() if stem not in raw_by_stem}
-        if not remaining:
-            break
-        fetched = read_vanilla_bims(rp, remaining, oo2)
-        for asset_path, raw_bytes in fetched.items():
-            raw_by_stem[wanted[asset_path]] = raw_bytes.decode("utf-8", "replace")
+    fetched_texts, _sources = extract_latest_vanilla_texts(base_dir, archives, set(wanted.keys()), oo2)
+    raw_by_stem: dict[str, str] = {
+        wanted[asset_path]: txt for asset_path, txt in fetched_texts.items()
+    }
 
     out_dir = os.path.join(out_mod_dir, "decls", "particle", "character", "generic")
     os.makedirs(out_dir, exist_ok=True)
@@ -1862,17 +2398,54 @@ def generate_blue_fire_decls(base_dir: str, out_mod_dir: str, oo2) -> int:
             f.write(blue_txt)
         written += 1
 
-    # 3 ultra-lightweight cosmetic skin particle decls (~85% lower GPU load than combat on_fire_limb_*)
+    # 4 bold, tight-hugging cosmetic skin particle decls (boots/shins, forearms/collar, 360-deg shield rim ring, arcs)
     if limb_xs_blue:
         skin_flame = build_lightweight_skin_fire_decl(
-            limb_xs_blue, ember_rate=10, fire_rate=22, cyl_r=0.10, cyl_h=0.30, fire_size=0.165
+            limb_xs_blue,
+            ember_rate=28,
+            fire_rate=80,
+            cyl_r=0.088,
+            cyl_h=0.26,
+            fire_size=0.28,
+            overbright=8.0,
+            ember_size=0.012,
+            gravity=-3.8,
+            est_bounds=0.60,
+            fire_lifetime=0.36,
+            stretch=2.4,
         )
         skin_small = build_lightweight_skin_fire_decl(
-            limb_xs_blue, ember_rate=8, fire_rate=16, cyl_r=0.075, cyl_h=0.22, fire_size=0.135
+            limb_xs_blue,
+            ember_rate=20,
+            fire_rate=55,
+            cyl_r=0.062,
+            cyl_h=0.22,
+            fire_size=0.22,
+            overbright=7.5,
+            ember_size=0.010,
+            gravity=-3.2,
+            est_bounds=0.55,
+            fire_lifetime=0.32,
+            stretch=2.2,
+        )
+        shield_rim = build_lightweight_skin_fire_decl(
+            limb_xs_blue,
+            ember_rate=34,
+            fire_rate=110,
+            cyl_r=0.305,
+            cyl_h=0.035,
+            fire_size=0.21,
+            overbright=7.5,
+            ember_size=0.011,
+            gravity=-1.5,
+            est_bounds=0.55,
+            fire_lifetime=0.30,
+            stretch=2.0,
         )
         for fname, txt in (
             ("hellwalker_blue_fire_skin_flame.decl", skin_flame),
             ("hellwalker_blue_fire_skin_small.decl", skin_small),
+            ("hellwalker_blue_fire_shield_rim.decl", shield_rim),
         ):
             if txt.count("{") == txt.count("}"):
                 with open(os.path.join(out_dir, fname), "w", encoding="utf-8", newline="\n") as f:
@@ -1956,12 +2529,22 @@ def write_mod_package(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate local Purga, Juicio Final, and Slayer skin art.")
+    parser = argparse.ArgumentParser(description="Generate local Purga, Juicio Final, Slayer skin art, and UI decl patches.")
     parser.add_argument("--game-dir", required=True, help="Path to DOOMTheDarkAges root directory")
     parser.add_argument("--tools-dir", required=True, help="Path to SurvivalShield tools directory")
     parser.add_argument("--out-dir", required=True, help="Output virtual mod directory under AppData")
+    parser.add_argument(
+        "--skip-intro-dir",
+        default="",
+        help="Output virtual mod directory for toggleable SkipIntro logo patches (default: sibling HellwalkerSkipIntro)",
+    )
     parser.add_argument("--force", action="store_true", help="Force regeneration even if cached")
     args = parser.parse_args()
+
+    skip_intro_dir = args.skip_intro_dir or os.path.join(
+        os.path.dirname(os.path.abspath(args.out_dir)),
+        "HellwalkerSkipIntro",
+    )
 
     base_dir = os.path.join(args.game_dir, "base")
     common_res = os.path.join(base_dir, "common.resources")
@@ -1969,9 +2552,15 @@ def main() -> int:
         print(f"[purga-art] ERROR: common.resources not found at '{common_res}'", file=sys.stderr)
         return 1
 
-    common_stat = os.stat(common_res)
-    patch2_res = os.path.join(base_dir, "common_patch2.resources")
-    patch2_size = os.stat(patch2_res).st_size if os.path.isfile(patch2_res) else 0
+    common_archives = discover_common_resource_archives(base_dir)
+    if not common_archives:
+        print(f"[purga-art] ERROR: no vanilla common*.resources found in '{base_dir}'", file=sys.stderr)
+        return 1
+
+    archive_sig = []
+    for cname in common_archives:
+        st = os.stat(os.path.join(base_dir, cname))
+        archive_sig.append([cname, st.st_size, int(st.st_mtime)])
     wh_res = os.path.join(base_dir, "warehouse.resources")
     wh_size = os.stat(wh_res).st_size if os.path.isfile(wh_res) else 0
 
@@ -1979,10 +2568,10 @@ def main() -> int:
         "generatorVersion": GENERATOR_VERSION,
         "outputPurgaBaseAsset": PURGA_BASE_REL,
         "outputJuicioBaseAsset": JUICIO_BASE_REL,
-        "blueFireDeclCount": len(BLUE_FIRE_STEMS) + 3,
-        "commonResSize": common_stat.st_size,
-        "commonResMtime": int(common_stat.st_mtime),
-        "patch2ResSize": patch2_size,
+        "blueFireDeclCount": len(BLUE_FIRE_STEMS) + 4,
+        "uiDeclCount": 4,
+        "skipIntroDeclCount": 2,
+        "commonArchives": archive_sig,
         "warehouseResSize": wh_size,
     }
 
@@ -2004,8 +2593,16 @@ def main() -> int:
         os.path.join(args.out_dir, "decls", "particle", "character", "generic", "hellwalker_blue_fire_limb_s.decl"),
         os.path.join(args.out_dir, "decls", "particle", "character", "generic", "hellwalker_blue_fire_skin_flame.decl"),
         os.path.join(args.out_dir, "decls", "particle", "character", "generic", "hellwalker_blue_fire_skin_small.decl"),
+        os.path.join(args.out_dir, "decls", "particle", "character", "generic", "hellwalker_blue_fire_shield_rim.decl"),
         os.path.join(args.out_dir, "decls", "particle", "character", "generic", "hellwalker_blue_arcs_s.decl"),
+        os.path.join(args.out_dir, "decls", "menu", "main_menu.decl"),
+        os.path.join(args.out_dir, "decls", "uiwidget", "ui", "screens", "mainmenu_extras", "mainmenu_extras.decl"),
+        os.path.join(args.out_dir, "decls", "uiwidget", "screens", "mainmenu_campaign_saveslots", "mainmenu_campaign_saveslots.decl"),
+        os.path.join(args.out_dir, "decls", "menuelement", "main_menu", "campaign_difficulty_presets_shape.decl"),
         os.path.join(args.out_dir, "darkagesmod.txt"),
+        os.path.join(skip_intro_dir, "decls", "uiwidget", "ui", "screens", "menu_bethesda_logo.decl"),
+        os.path.join(skip_intro_dir, "decls", "uiwidget", "ui", "screens", "menu_id_logo.decl"),
+        os.path.join(skip_intro_dir, "darkagesmod.txt"),
     ]
     if (not args.force) and os.path.isfile(stamp_path) and all(os.path.isfile(p) for p in required_files):
         try:
@@ -2052,9 +2649,19 @@ def main() -> int:
     if juicio_eyes_u8 is None:
         juicio_eyes_u8 = recolor_eyes_overlay_juicio_final(purga_eyes_u8)
 
+    try:
+        ui_written, skip_written = generate_patched_ui_decls(
+            base_dir, common_archives, args.out_dir, skip_intro_dir, oo2
+        )
+    except Exception as exc:
+        print(f"[purga-art] ERROR parcheando UI decls locales: {exc}", file=sys.stderr)
+        return 3
+    expected_stamp["uiDeclCount"] = ui_written
+    expected_stamp["skipIntroDeclCount"] = skip_written
+
     blue_fire_written = 0
     try:
-        blue_fire_written = generate_blue_fire_decls(base_dir, args.out_dir, oo2)
+        blue_fire_written = generate_blue_fire_decls(base_dir, common_archives, args.out_dir, oo2)
     except Exception as exc:
         print(f"[purga-art] Nota: blue fire decls fallaron ({exc})")
     expected_stamp["blueFireDeclCount"] = blue_fire_written
@@ -2081,8 +2688,8 @@ def main() -> int:
         expected_stamp,
     )
     print(
-        f"[purga-art] Generado ({source_mode}, blue_fire_decls={blue_fire_written}, "
-        f"skin_pngs={skin_pngs}, skin_mat_decls={skin_decls}): {args.out_dir}"
+        f"[purga-art] Generado ({source_mode}, ui_decls={ui_written}, skip_intro_decls={skip_written}, "
+        f"blue_fire_decls={blue_fire_written}, skin_pngs={skin_pngs}, skin_mat_decls={skin_decls}): {args.out_dir}"
     )
     return 0
 

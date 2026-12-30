@@ -57,6 +57,47 @@ $legacyDiffPresets = Join-Path $hellwalker 'decls\uiwidget\ui\screens\mainmenu_c
 if (Test-Path -LiteralPath $legacyDiffPresets) {
     Remove-Item -LiteralPath $legacyDiffPresets -Force -ErrorAction SilentlyContinue
 }
+# Limpieza de los 6 decls vanilla-overriding migrados a parcheo dinamico local (generate_purga_art.py)
+foreach ($legacyPatchedRel in @(
+    'decls\menu\main_menu.decl',
+    'decls\uiwidget\ui\screens\mainmenu_extras\mainmenu_extras.decl',
+    'decls\uiwidget\screens\mainmenu_campaign_saveslots\mainmenu_campaign_saveslots.decl',
+    'decls\menuelement\main_menu\campaign_difficulty_presets_shape.decl'
+)) {
+    $legacyFile = Join-Path $hellwalker $legacyPatchedRel
+    if (Test-Path -LiteralPath $legacyFile) {
+        Remove-Item -LiteralPath $legacyFile -Force -ErrorAction SilentlyContinue
+    }
+    $legacyParent = Split-Path -Parent $legacyFile
+    if ((Test-Path -LiteralPath $legacyParent) -and @(Get-ChildItem -LiteralPath $legacyParent -Force -ErrorAction SilentlyContinue).Count -eq 0) {
+        Remove-Item -LiteralPath $legacyParent -Force -ErrorAction SilentlyContinue
+    }
+}
+foreach ($skipFolderName in @('SkipIntro', 'SkipIntro.off', 'SkipIntro.disabled')) {
+    $skipDir = Join-Path $modsDir $skipFolderName
+    $skipManifest = Join-Path $skipDir 'darkagesmod.txt'
+    if (-not (Test-Path -LiteralPath $skipManifest)) { continue }
+    $manifestRaw = Get-Content -LiteralPath $skipManifest -Raw -ErrorAction SilentlyContinue
+    if ($manifestRaw -notmatch 'author\s*=\s*"HellwalkerX"') { continue }
+    foreach ($skipRel in @(
+        'decls\uiwidget\ui\screens\menu_bethesda_logo.decl',
+        'decls\uiwidget\ui\screens\menu_id_logo.decl'
+    )) {
+        $f = Join-Path $skipDir $skipRel
+        if (Test-Path -LiteralPath $f) {
+            Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue
+        }
+    }
+    $curDir = Join-Path $skipDir 'decls\uiwidget\ui\screens'
+    for ($depth = 0; $depth -lt 4; $depth++) {
+        if ((Test-Path -LiteralPath $curDir) -and @(Get-ChildItem -LiteralPath $curDir -Force -ErrorAction SilentlyContinue).Count -eq 0) {
+            Remove-Item -LiteralPath $curDir -Force -ErrorAction SilentlyContinue
+            $curDir = Split-Path -Parent $curDir
+        } else {
+            break
+        }
+    }
+}
 
 # --- menuId: REGLA COMPARTIDA con native/src/ModsMenu.cpp (MenuIdForFolder).
 # Se recorta .off/.disabled (X y X.off son el mismo mod y comparten fila). ---

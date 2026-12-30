@@ -1,95 +1,94 @@
-# Hellwalker v2.0.0 & Mod Library — DOOM: The Dark Ages (Update 5)
+# Hellwalker v3.0.0 & Mod Library — DOOM: The Dark Ages (Update 5)
 
-**Hellwalker** es un proyecto para **DOOM: The Dark Ages (Steam Update 5)** con soporte completo para la campaña base y la campaña del **DLC1**, con dos objetivos principales:
-
-1. **Mecánica de combate Hellwalker (Escudo + Lanza de Cadenas del DLC1):** añade un sistema de carga ofensiva compartido entre el escudo y la Lanza de Cadenas, alimentado por bajas del Slayer, parrys y esquives perfectos, que potencia el impacto con daño crítico escalado, efectos de área y quemadura nativa.
-2. **Biblioteca y Gestor Integrado de Mods (`Extras -> Mods`):** incorpora un apartado nativo dentro del menú del juego para organizar, activar (`Sí`) o desactivar (`No`) mods propios o de terceros sin mover ni borrar archivos manualmente antes de cada partida.
+**Hellwalker** es un mod completo para **DOOM: The Dark Ages (Steam Update 5)** con soporte para la campaña base y la campaña del **DLC1: Revelations**. Además del sistema de combate potenciado de **Escudo y Lanza de Cadenas** y la **Biblioteca Integrada de Mods (`Extras -> Mods`)**, la versión **v3.0.0** introduce dos nuevas dificultades extremas (**Purga** y **Ultrapurgatorio**), nuevos espacios de guardado, skins desbloqueables con efectos de fuego y rayos azules, mejoras visuales/VFX y la nueva **Rocola Hellwalker** personalizable.
 
 ---
 
-## Novedades en v2.0.0
+## Novedades en v3.0.0
 
-- **Integración completa de la Lanza de Cadenas (DLC1):**
-  - Comparte el mismo marcador de 4 dígitos y la misma carga al `100 %` que el escudo: gastarla con la embestida del escudo **o** con cualquier ataque potenciado de la lanza reinicia el contador.
-  - **Tres ataques potenciados integrados:**
-    - **Estocada (*Stab*):** daño crítico escalado + fuego configurable + explosión eléctrica (*Shock*, `+20 %` daño recibido / tambaleo) + explosión de ruptura de espectro (*break_spectre*, 30 m).
-    - **Lanzamiento cargado (*Throw*):** daño crítico escalado + ventana de ráfaga AoE (`400 ms`) cubriendo *Ignición de ectoplasma* (`spear_break_spectre_splash`) y *Rompemuros* (`throw_wall_break_splash`) + fuego configurable en sobrevivientes.
-    - **Embate aéreo (*Slam*):** impacto aéreo potenciado + onda expansiva + fuego configurable en sobrevivientes.
-  - **Cargas de marcador desde la lanza:** cada parry con la barrida (*Revés / Slapshot*), esquive perfecto (*Perfect Dodge*), desvío hitscan, ejecución (*Tributo de sangre*) y gema de arma suma puntos al marcador con porcentajes configurables por el jugador.
-- **Indicador visual en la retícula central (azul puro incandescente):**
-  - Al alcanzar el `100 %` de la carga Hellwalker, las barritas centrales de la lanza cambian en tiempo real a **azul puro incandescente** y vuelven automáticamente a su color original al consumir la carga.
-- **Nuevo subapartado `LANZA DE CADENAS` en `Extras -> Mods -> Hellwalker`:**
-  - `Lanza de cadenas Hellwalker` (`Sí` / `No`)
-  - `Daño de fuego de la lanza` (`0 % – 100 %`, 8 ticks en 4 s con VFX nativo)
-  - `Aporte por parry de lanza` (`0 % – 100 %` de la carga objetivo)
-  - `Aporte por esquive perfecto` (`0 % – 100 %` de la carga objetivo)
-- **Detección nativa y ultra ligera del DLC1:**
-  - Si el jugador no posee el DLC1, la sección **`LANZA DE CADENAS`** sigue visible en el menú pero **en gris y bloqueada** de forma nativa (`idUICommand_IsDLC1Available`).
-  - La verificación en tiempo de ejecución es *one-shot* (corre una sola vez al iniciar el juego y se detiene por completo: cero polling continuo, cero consumo extra de RAM y cero archivos en disco).
-- **Soporte completo para campaña del DLC1 (`GAME_TYPE_DLC1`):** el contador y la mecánica se activan automáticamente en misiones de campaña base y del DLC1, pausándose limpiamente en el menú principal y modos ajenos a la historia.
+### 1. Nuevas dificultades: **Purga** y **Ultrapurgatorio**
+Accesibles desde una pestaña propia en la pantalla de dificultad de campaña, con arte de calaveras personalizado y nombres propios en las tarjetas de **Campaña** y **Modificadores de Dificultad** (conservando automáticamente el indicador `(M)*` si modificás parámetros):
+- **Purga** *(basada en Pesadilla)*:
+  - **Jefes y líderes gemelos:** cada Campeón, Líder de estandarte y Minijefe de arena aparece junto a su gemelo.
+  - **Sincronización justa:** los escudos de moral e invulnerabilidad se comparten entre gemelos; matar al primero no elimina al segundo ni a la arena, y las recompensas de **Esencia Demoníaca** (vida, armadura o munición máxima) se entregan una sola vez al caer el último gemelo.
+  - **Tandas extra de demonios:** agrega una oleada adicional en las arenas de la campaña sin saturar el límite de entidades del motor.
+  - **Barra de jefes múltiple en el HUD:** muestra las barras de vida apiladas de forma nativa cuando hay gemelos activos en combate.
+- **Ultrapurgatorio** *(basada en Ultrapesadilla)*:
+  - Combina la **muerte permanente** de Ultrapesadilla (si morís, se termina la partida) con todo el infierno de **Purga** (gemelos + tandas extra).
+- Las partidas se guardan con formato 100 % compatible con vanilla en disco (el estado de Purga/Ultrapurgatorio por ranura se guarda aparte en `%LOCALAPPDATA%\DOOMTheDarkAges\SurvivalShield\purga_slots.json`).
+
+### 2. Nuevos espacios de guardado en Campaña
+- Se agregó una nueva pestaña en el menú de **Campaña** para acceder a **espacios de guardado adicionales** (`AUTOSAVE10` y `AUTOSAVE11`) con tabla de coleccionables dedicada, sin sobrescribir tus partidas originales.
+
+### 3. Recompensas de campaña base: Skins **Hellwalker** y **Hellwalker Dorado**
+- Completar la campaña base en **Purga** desbloquea la skin **Hellwalker** para el Slayer y el Escudo (armadura y escudo con grietas y detalles en azul eléctrico, visor brillante y aura de fuego/relámpagos azules).
+- Completar la campaña base en **Ultrapurgatorio** desbloquea tanto **Hellwalker** como **Hellwalker Dorado** (acabado dorado metálico con llamas y arcos eléctricos azules).
+- Ambas skins se muestran en el menú principal, en **Extras -> Diseños del Slayer**, durante el juego y en cinemáticas, manteniéndose aisladas de los podios del DLC *Revelations* y del *Modo Masacre*.
+
+### 4. Rocola Hellwalker (Música oficial + tu propia música)
+Un reproductor e interfaz inspirados en la Rocola del *Desgarratorio 3.0* para personalizar qué suena cuando cargás el medidor Hellwalker al `100 %` y/o durante el combate:
+- **Cómo abrirla:**
+  - Desde el menú del juego en **`Extras -> Rocola`**.
+  - En cualquier momento presionando **`F9`**.
+  - O antes de abrir el juego ejecutando [`SurvivalShieldMod\RocolaHellwalker.bat`](SurvivalShieldMod/RocolaHellwalker.bat).
+- **Banda sonora oficial (28 temas con sus títulos originales en inglés):**
+  - 20 temas del juego base + 8 temas del **DLC1: Revelations**.
+  - El verificador nativo del juego detecta automáticamente si poseés el DLC1: si no lo tenés, los temas del DLC quedan ocultos y el mod **nunca incluye ni redistribuye archivos de audio del juego**.
+- **Tu propia música (con tiempos de inicio y loop configurables):**
+  - Copiá tus archivos `.mp3`, `.wav`, `.flac`, `.m4a`, `.aac` o `.wma` dentro de [`SurvivalShieldMod/music/`](SurvivalShieldMod/music/).
+  - Desde la pestaña **Tu Música** elegí qué temas activar en sobrecarga `100 %` y/o combate, y configurá a gusto:
+    - **Punto de Inicio (`MM:SS`, por ejemplo `01:36`):** arranca el tema justo en el segundo que elijas.
+    - **Fin del Loop (`MM:SS`):** al llegar a ese punto, la canción vuelve automáticamente al **Punto de Inicio** que configuraste (o al segundo `00:01` si dejaste el inicio en `00:00`).
+
+### 5. Mejoras visuales y VFX
+- **Fuego Azul Hellwalker y arcos eléctricos:** partículas y luces azules nativas integradas en las skins del Slayer y el Escudo, además del fuego azul reactivo en combate.
+- **Indicadores visuales de carga:** brillo azul incandescente en la sierra/retícula de la lanza al llegar al `100 %` y HUD personalizable de 4 dígitos.
+- **Protección de recursos y estabilidad:** fijado selectivo en memoria (*delta-pinning* en Heap 0) para mantener texturas, materiales y VFX intactos entre cambios de mapa sin crashes ni oscurecimiento al volver al menú.
 
 ---
 
-## 1. Biblioteca y Gestor de Mods de la Comunidad
+## Mecánica de Combate Hellwalker (Escudo + Lanza de Cadenas)
 
-El proyecto está pensado para funcionar como base y repositorio local de mods de terceros:
-
-### ¿Cómo agregar un mod externo?
-1. Copiá o descomprimí la carpeta del mod dentro de [`SurvivalShieldMod/mods/`](SurvivalShieldMod/mods/).
-2. **El nombre que le pongas a la carpeta será el nombre que verás dentro del juego.**
-   - Ejemplo: si llamás a la carpeta `SkipIntro`, en el menú **`Extras -> Mods -> Mods`** aparecerá como **`SkipIntro`**.
-   - Si el mod incluye un archivo `darkagesmod.txt` con el nombre original del paquete, autor o versión, esos datos se mostrarán automáticamente en el panel de descripción lateral al seleccionar el mod.
-   - Si descargaste un mod que solo trae la carpeta `decls/` (sin `darkagesmod.txt`) o quedó metido dentro de una subcarpeta al descomprimir el `.zip`, el lanzador lo normaliza y genera el manifiesto automáticamente.
-
-### ¿Cómo activar o desactivar mods desde el juego?
-- Entrá a **`Extras -> Mods`** y cambiá a la pestaña **`Mods`**.
-- Elegí **`Sí`** (habilitado) o **`No`** (deshabilitado) en cada mod de tu lista.
-- La preferencia queda guardada en `%LOCALAPPDATA%\DOOMTheDarkAges\SurvivalShield\mods_menu_state.json`.
-- En el siguiente inicio, el lanzador renombra automáticamente los mods desactivados a `.off` y empaqueta **únicamente** los mods activos.
-
----
-
-## 2. Mecánica de Combate Hellwalker
-
-Desde **`Extras -> Mods -> Hellwalker`** podés configurar en tiempo real tanto el **Escudo** como la **Lanza de Cadenas (DLC1)**:
+Desde **`Extras -> Mods -> Hellwalker`** podés ajustar en tiempo real el **Escudo** y la **Lanza de Cadenas (DLC1)**:
 
 ### Escudo (Campaña base y DLC1)
-- **Hellwalker (`Sí` / `No`):** habilita o deshabilita la mecánica del escudo durante la partida.
-- **Carga objetivo de embestida:** puntuación necesaria para cargar la sobrecarga compartida (mostrada en el contador de 4 dígitos del HUD).
-- **Aporte por baja (Demonios menores / pesados / superpesados):** porcentaje de puntos que otorga cada categoría cuando la baja la realiza el Slayer (`100` base en menores, `300` en pesados, `1000` en superpesados y jefes).
-- **Aporte por bloqueo (`Parry`):** porcentaje de la carga objetivo que suma cada bloqueo exitoso con el escudo.
-- **Embestida potenciada + Quemadura:**
-  - Al llegar al `100 %` de la carga objetivo, el próximo *Shield Bash* consume la carga e inflige daño crítico escalado según la vida máxima y categoría del demonio (`100 %` en menores, `35 %` en pesados, `22 %` en superpesados, `12 %` en jefes).
-  - Si el demonio sobrevive al impacto, queda envuelto en llamas con el efecto visual nativo del motor y recibe **8 ticks** de quemadura (`3 %` de su vida máxima por tick, `24 %` adicional en `4` segundos).
+- **Hellwalker (`Sí` / `No`):** habilita o deshabilita la mecánica durante la partida.
+- **Carga objetivo de embestida:** puntuación necesaria para cargar la sobrecarga compartida (contador de 4 dígitos en el HUD).
+- **Aporte por baja (menores / pesados / superpesados) y por `Parry`:** totalmente configurables.
+- **Embestida potenciada + Quemadura:** al llegar al `100 %`, el próximo *Shield Bash* inflige daño crítico escalado por categoría (`100 %` menores, `35 %` pesados, `22 %` superpesados, `12 %` jefes) y aplica quemadura con VFX nativo (`8` ticks en `4 s`).
 
 ### Lanza de Cadenas (DLC1)
-- **Lanza de cadenas Hellwalker (`Sí` / `No`):** activa la mecánica compartida en los 3 ataques potenciados de la lanza (*Estocada*, *Lanzamiento cargado* y *Embate aéreo*).
-- **Daño de fuego de la lanza (`0 % – 100 %`):** porcentaje total de vida máxima que inflige la quemadura de la lanza repartido en 8 ticks de 500 ms (con el VFX de fuego nativo del motor).
-- **Aporte por parry de lanza (`0 % – 100 %`):** porcentaje de la carga objetivo sumado por cada parry con la barrida (*Revés / Slapshot*).
-- **Aporte por esquive perfecto (`0 % – 100 %`):** porcentaje de la carga objetivo sumado por cada esquive perfecto (*Perfect Dodge*) o desvío hitscan.
-- **Indicador en retícula:** al alcanzar el `100 %`, las barritas de carga de la lanza en el centro de la pantalla brillan en **azul puro incandescente** hasta que se consuma la sobrecarga.
+- Comparte la carga al `100 %` con el escudo en sus tres ataques potenciados (**Estocada**, **Lanzamiento cargado** y **Embate aéreo**), con daño crítico escalado, quemadura configurable y retícula central en **azul puro incandescente**.
+- Si no poseés el DLC1, la sección **`LANZA DE CADENAS`** queda bloqueada en gris automáticamente mediante el verificador nativo (`idUICommand_IsDLC1Available`).
 
 ---
 
-## 3. Instalación limpia y segura (100 % Vanilla en reposo)
+## Biblioteca y Gestor de Mods de la Comunidad
 
-- **Sin archivos propietarios en el repositorio:** este repositorio no contiene ejecutables ni archivos `.resources` originales del juego.
-- **Lanzador transaccional ([`PlaySurvivalShield.bat`](SurvivalShieldMod/bin/PlaySurvivalShield.bat)):**
-  - Antes de abrir el juego, respalda los archivos base de Steam y monta los mods activos en una sesión temporal.
-  - Al cerrar el juego (o ante cualquier cierre inesperado), restaura automáticamente la carpeta de `DOOMTheDarkAges` a su estado original 100 % vanilla.
-  - Todas las cachés generadas (`exe-cache`, `atlan-cache`, `session-backup`) se almacenan fuera del repositorio en `%LOCALAPPDATA%\DOOMTheDarkAges\SurvivalShield\`.
+1. Copiá o descomprimí la carpeta de cualquier mod dentro de [`SurvivalShieldMod/mods/`](SurvivalShieldMod/mods/).
+2. Desde **`Extras -> Mods -> Mods`** activá (`Sí`) o desactivá (`No`) cada mod sin mover archivos manualmente.
+3. El lanzador guarda tus preferencias en `%LOCALAPPDATA%\DOOMTheDarkAges\SurvivalShield\mods_menu_state.json` y empaqueta únicamente los mods activos.
 
 ---
 
-## 4. Requisitos y uso rápido
+## Instalación limpia y 100 % libre de archivos del juego
+
+- **Cero archivos originales de DOOM en el repositorio:** no contiene ejecutables, `.resources`, texturas, audio ni `.decl` vanilla del juego. Todo arte derivado (calaveras, skins, fuego azul) y los parches de interfaz se generan **localmente en tu PC** a partir de tu propia instalación de Steam mediante [`generate_purga_art.py`](SurvivalShieldMod/bin/generate_purga_art.py).
+- **Lanzador transaccional ([`PlaySurvivalShield.bat`](SurvivalShieldMod/bin/PlaySurvivalShield.bat)):** respalda los archivos base antes de iniciar y restaura automáticamente la carpeta de Steam a su estado **100 % vanilla** al cerrar el juego.
+- Todas las cachés y configuraciones del usuario se guardan fuera del juego en `%LOCALAPPDATA%\DOOMTheDarkAges\SurvivalShield\`.
+
+---
+
+## Requisitos y uso rápido
 
 ### Requisitos
-- **DOOM: The Dark Ages** para PC (Steam Update 5). *(El DLC1 es opcional: sin el DLC1, la sección de la Lanza aparece bloqueada en gris y todo el resto de Hellwalker funciona con normalidad).*
+- **DOOM: The Dark Ages** para PC (**Steam Update 5**). *(El DLC1: Revelations es opcional).*
 - **Windows 10/11 x64** y **Python 3.10+**.
-- **`AtlanModLoader.exe`** ([EntityAtlan](https://github.com/FlavorfulGecko5/EntityAtlan/releases)) copiado en `%LOCALAPPDATA%\DOOMTheDarkAges\SurvivalShield\tools\AtlanModLoader.exe`.
+- **`AtlanModLoader.exe`** ([EntityAtlan](https://github.com/FlavorfulGecko5/EntityAtlan/releases)) ubicado en `%LOCALAPPDATA%\DOOMTheDarkAges\SurvivalShield\tools\AtlanModLoader.exe`.
 
-### Para iniciar el juego con Hellwalker y tu biblioteca de mods
-Ejecutá [`SurvivalShieldMod\bin\PlaySurvivalShield.bat`](SurvivalShieldMod/bin/PlaySurvivalShield.bat).
+### Cómo jugar
+- Ejecutá [`SurvivalShieldMod\bin\PlaySurvivalShield.bat`](SurvivalShieldMod/bin/PlaySurvivalShield.bat) (o el acceso directo de la carpeta principal).
+- Para configurar tu música antes de abrir el juego, ejecutá [`SurvivalShieldMod\RocolaHellwalker.bat`](SurvivalShieldMod/RocolaHellwalker.bat).
 
 ### Compilar desde el código fuente (opcional, para desarrolladores)
 ```powershell
@@ -102,7 +101,7 @@ Copy-Item SurvivalShieldMod/native/build/Release/SurvivalShieldLoader.exe Surviv
 
 ---
 
-## 5. Autor y Licencia
+## Autor y Licencia
 
 - **Autor:** **HellwalkerX**
-- **Licencia:** Distribuido bajo la licencia [**Apache License 2.0**](LICENSE) (ver también [`NOTICE`](NOTICE)).
+- **Licencia:** Distribuido bajo [**Apache License 2.0**](LICENSE) (ver también [`NOTICE`](NOTICE)).

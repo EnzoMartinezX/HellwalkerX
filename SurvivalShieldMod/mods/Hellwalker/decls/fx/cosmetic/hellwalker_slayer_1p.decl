@@ -9,7 +9,7 @@
 				type = "FX_PARTICLE";
 				duration = 7000;
 				looping = true;
-				size = 0.2;
+				size = 0.45;
 				multiTagUseType = "FX_MULTI_TAG_USE_ALL";
 				tagNames = {
 					num = 2;
@@ -25,7 +25,7 @@
 					item[0] = "FX_NONE";
 				}
 				originType = "FX_ORG_TRACK_POS";
-				rotationType = "FX_ROT_TRACK_AXIS";
+				rotationType = "FX_ROT_EXPLICIT_ANGLES";
 				particleParms = {
 					declPrt = "character/generic/hellwalker_blue_fire_skin_small";
 				}
@@ -37,7 +37,7 @@
 				type = "FX_PARTICLE";
 				duration = 7000;
 				looping = true;
-				size = 0.16;
+				size = 0.4;
 				multiTagUseType = "FX_MULTI_TAG_USE_ALL";
 				tagNames = {
 					num = 2;

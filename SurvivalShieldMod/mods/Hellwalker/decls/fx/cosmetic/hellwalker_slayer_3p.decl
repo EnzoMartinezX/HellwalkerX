@@ -1,7 +1,7 @@
 {
 	edit = {
 		editEvents = {
-			num = 4;
+			num = 6;
 			item[0] = {
 				name = "hellwalker_3p_boots_flames";
 				group = "hellwalker_blue_fire";
@@ -9,7 +9,7 @@
 				type = "FX_PARTICLE";
 				duration = 7000;
 				looping = true;
-				size = 0.42;
+				size = 0.9;
 				multiTagUseType = "FX_MULTI_TAG_USE_ALL";
 				tagNames = {
 					num = 2;
@@ -25,19 +25,47 @@
 					item[0] = "FX_NONE";
 				}
 				originType = "FX_ORG_TRACK_POS";
-				rotationType = "FX_ROT_TRACK_AXIS";
+				rotationType = "FX_ROT_EXPLICIT_ANGLES";
 				particleParms = {
 					declPrt = "character/generic/hellwalker_blue_fire_skin_flame";
 				}
 			}
 			item[1] = {
+				name = "hellwalker_3p_shins_flames";
+				group = "hellwalker_blue_fire";
+				enabled = true;
+				type = "FX_PARTICLE";
+				duration = 7000;
+				looping = true;
+				size = 0.78;
+				multiTagUseType = "FX_MULTI_TAG_USE_ALL";
+				tagNames = {
+					num = 2;
+					item[0] = "fx_leftknee";
+					item[1] = "fx_rightknee";
+				}
+				startCondition = {
+					num = 1;
+					item[0] = "FX_NONE";
+				}
+				stopCondition = {
+					num = 1;
+					item[0] = "FX_NONE";
+				}
+				originType = "FX_ORG_TRACK_POS";
+				rotationType = "FX_ROT_EXPLICIT_ANGLES";
+				particleParms = {
+					declPrt = "character/generic/hellwalker_blue_fire_skin_flame";
+				}
+			}
+			item[2] = {
 				name = "hellwalker_3p_forearms_flames";
 				group = "hellwalker_blue_fire";
 				enabled = true;
 				type = "FX_PARTICLE";
 				duration = 7000;
 				looping = true;
-				size = 0.3;
+				size = 0.78;
 				multiTagUseType = "FX_MULTI_TAG_USE_ALL";
 				tagNames = {
 					num = 2;
@@ -53,19 +81,19 @@
 					item[0] = "FX_NONE";
 				}
 				originType = "FX_ORG_TRACK_POS";
-				rotationType = "FX_ROT_TRACK_AXIS";
+				rotationType = "FX_ROT_EXPLICIT_ANGLES";
 				particleParms = {
 					declPrt = "character/generic/hellwalker_blue_fire_skin_small";
 				}
 			}
-			item[2] = {
+			item[3] = {
 				name = "hellwalker_3p_collar_flames";
 				group = "hellwalker_blue_fire";
 				enabled = true;
 				type = "FX_PARTICLE";
 				duration = 7000;
 				looping = true;
-				size = 0.28;
+				size = 0.82;
 				multiTagUseType = "FX_MULTI_TAG_USE_ALL";
 				tagNames = {
 					num = 1;
@@ -81,21 +109,49 @@
 				}
 				originType = "FX_ORG_TRACK_POS";
 				offset = {
-					z = 0.03;
+					z = 0.02;
 				}
-				rotationType = "FX_ROT_TRACK_AXIS";
+				rotationType = "FX_ROT_EXPLICIT_ANGLES";
 				particleParms = {
 					declPrt = "character/generic/hellwalker_blue_fire_skin_small";
 				}
 			}
-			item[3] = {
+			item[4] = {
+				name = "hellwalker_3p_shoulders_flames";
+				group = "hellwalker_blue_fire";
+				enabled = true;
+				type = "FX_PARTICLE";
+				duration = 7000;
+				looping = true;
+				size = 0.6;
+				multiTagUseType = "FX_MULTI_TAG_USE_ALL";
+				tagNames = {
+					num = 2;
+					item[0] = "fx_leftshoulder";
+					item[1] = "fx_rightshoulder";
+				}
+				startCondition = {
+					num = 1;
+					item[0] = "FX_NONE";
+				}
+				stopCondition = {
+					num = 1;
+					item[0] = "FX_NONE";
+				}
+				originType = "FX_ORG_TRACK_POS";
+				rotationType = "FX_ROT_EXPLICIT_ANGLES";
+				particleParms = {
+					declPrt = "character/generic/hellwalker_blue_fire_skin_small";
+				}
+			}
+			item[5] = {
 				name = "hellwalker_3p_chest_arcs";
 				group = "hellwalker_blue_fire";
 				enabled = true;
 				type = "FX_PARTICLE";
 				duration = 7000;
 				looping = true;
-				size = 0.26;
+				size = 0.75;
 				multiTagUseType = "FX_MULTI_TAG_USE_ALL";
 				tagNames = {
 					num = 1;
